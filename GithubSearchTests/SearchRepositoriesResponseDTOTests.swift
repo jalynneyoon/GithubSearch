@@ -1,0 +1,45 @@
+//
+//  SearchRepositoriesResponseDTOTests.swift
+//  GithubSearchTests
+//
+//  Created by JohyeonYoon on 12/8/26.
+//
+
+import Foundation
+import Testing
+@testable import GithubSearch
+
+struct SearchRepositoriesResponseDTOTests {
+
+    private final class BundleToken {}
+
+    private func fixture(_ name: String) throws -> Data {
+        let url = try #require(Bundle(for: BundleToken.self).url(forResource: name, withExtension: "json"))
+        return try Data(contentsOf: url)
+    }
+
+    @Test func decodesRealResponseIntoDomain() throws {
+        let data = try fixture("search_repositories")
+
+        let page = try JSONDecoder().decode(SearchRepositoriesResponseDTO.self, from: data).toDomain()
+
+        #expect(page.totalCount == 452_000)
+        #expect(page.incompleteResults == false)
+        #expect(page.items.count == 2)
+        #expect(page.items.first == GitHubRepo(
+            id: 44_838_949,
+            name: "swift",
+            ownerLogin: "swiftlang",
+            avatarURL: try #require(URL(string: "https://avatars.githubusercontent.com/u/42816656?v=4")),
+            htmlURL: try #require(URL(string: "https://github.com/swiftlang/swift"))
+        ))
+    }
+
+    @Test func failsWhenRequiredFieldIsMissing() {
+        let data = Data(#"{"total_count": 1, "incomplete_results": false, "items": [{"id": 1}]}"#.utf8)
+
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(SearchRepositoriesResponseDTO.self, from: data)
+        }
+    }
+}
