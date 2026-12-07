@@ -38,6 +38,18 @@ final class RecentSearchStorageTests {
         #expect(UserDefaultsRecentSearchStorage(defaults: defaults).load() == items)
     }
 
+    @Test func restoresSameOrderAfterRelaunch() {
+        var searches = RecentSearches()
+        searches.record("swift", at: Date(timeIntervalSince1970: 1))
+        searches.record("kotlin", at: Date(timeIntervalSince1970: 1))
+        searches.record("rust", at: Date(timeIntervalSince1970: 2))
+        storage.save(searches.items)
+
+        let relaunched = RecentSearches(UserDefaultsRecentSearchStorage(defaults: defaults).load())
+
+        #expect(relaunched == searches)
+    }
+
     @Test func loadsEmptyWhenDataIsCorrupted() {
         defaults.set(Data("not json".utf8), forKey: UserDefaultsRecentSearchStorage.key)
 

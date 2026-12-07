@@ -7,7 +7,7 @@
 
 import Foundation
 
-nonisolated struct SearchQuery: Equatable, Sendable {
+nonisolated struct SearchQuery: Sendable {
     let text: String
 
     init?(_ raw: String) {

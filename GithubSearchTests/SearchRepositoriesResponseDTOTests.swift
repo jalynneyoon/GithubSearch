@@ -25,14 +25,22 @@ struct SearchRepositoriesResponseDTOTests {
 
         #expect(page.totalCount == 452_000)
         #expect(page.incompleteResults == false)
-        #expect(page.items.count == 2)
-        #expect(page.items.first == GitHubRepo(
-            id: 44_838_949,
-            name: "swift",
-            ownerLogin: "swiftlang",
-            avatarURL: try #require(URL(string: "https://avatars.githubusercontent.com/u/42816656?v=4")),
-            htmlURL: try #require(URL(string: "https://github.com/swiftlang/swift"))
-        ))
+        #expect(page.items == [
+            GitHubRepo(
+                id: 44_838_949,
+                name: "swift",
+                ownerLogin: "swiftlang",
+                avatarURL: try #require(URL(string: "https://avatars.githubusercontent.com/u/42816656?v=4")),
+                htmlURL: try #require(URL(string: "https://github.com/swiftlang/swift"))
+            ),
+            GitHubRepo(
+                id: 790_019,
+                name: "swift",
+                ownerLogin: "openstack",
+                avatarURL: try #require(URL(string: "https://avatars.githubusercontent.com/u/324574?v=4")),
+                htmlURL: try #require(URL(string: "https://github.com/openstack/swift"))
+            )
+        ])
     }
 
     @Test func failsWhenRequiredFieldIsMissing() {

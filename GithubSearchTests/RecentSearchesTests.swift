@@ -71,19 +71,21 @@ struct RecentSearchesTests {
         #expect(searches.items.isEmpty)
     }
 
-    @Test func rebuildsStoredItemsWithSameRules() {
-        let stored = [
-            RecentSearch(query: "swift", searchedAt: date(1)),
-            RecentSearch(query: "  ", searchedAt: date(5)),
-            RecentSearch(query: "kotlin", searchedAt: date(3)),
-            RecentSearch(query: "Swift", searchedAt: date(2))
-        ]
+    @Test func keepsStoredOrderEvenWithSameDate() {
+        var original = RecentSearches()
+        original.record("a", at: date(1))
+        original.record("b", at: date(1))
+
+        let restored = RecentSearches(original.items)
+
+        #expect(restored.items.map(\.query) == ["b", "a"])
+    }
+
+    @Test func trimsStoredItemsToLimit() {
+        let stored = (0..<15).map { RecentSearch(query: "query\($0)", searchedAt: date(TimeInterval(15 - $0))) }
 
         let searches = RecentSearches(stored)
 
-        #expect(searches.items == [
-            RecentSearch(query: "kotlin", searchedAt: date(3)),
-            RecentSearch(query: "Swift", searchedAt: date(2))
-        ])
+        #expect(searches.items == Array(stored.prefix(RecentSearches.limit)))
     }
 }

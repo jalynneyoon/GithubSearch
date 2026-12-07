@@ -12,11 +12,9 @@ nonisolated struct RecentSearches: Equatable, Sendable {
 
     private(set) var items: [RecentSearch] = []
 
-    // 저장된 값이 손상됐거나 규칙이 바뀌었을 수 있어 같은 규칙으로 다시 쌓는다.
+    // 기록 순서가 최신순의 기준이다. 날짜로 다시 정렬하면 같은 시각이나 시계 변경 때 재시작 전후 순서가 달라진다.
     init(_ stored: [RecentSearch] = []) {
-        for item in stored.sorted(by: { $0.searchedAt < $1.searchedAt }) {
-            record(item.query, at: item.searchedAt)
-        }
+        items = Array(stored.prefix(Self.limit))
     }
 
     mutating func record(_ raw: String, at date: Date) {
