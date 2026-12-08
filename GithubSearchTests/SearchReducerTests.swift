@@ -93,4 +93,21 @@ struct SearchReducerTests {
         #expect(state.recentSearches.items.isEmpty)
         #expect(commands == [.saveRecents([])])
     }
+
+    @Test func showsEmptyMessageOnlyWhenBlankQueryAndNoRecents() {
+        #expect(state(recent: []).isShowingEmptyRecents)
+        #expect(state(recent: ["swift"]).isShowingEmptyRecents == false)
+
+        var typing = state(recent: [])
+        _ = SearchReducer.reduce(&typing, .queryChanged("sw"))
+        #expect(typing.isShowingEmptyRecents == false)
+    }
+
+    @Test func visibleRecentQueriesAreHiddenWhileTyping() {
+        var state = state(recent: ["rust", "swift"])
+        #expect(state.visibleRecentQueries == ["rust", "swift"])
+
+        _ = SearchReducer.reduce(&state, .queryChanged("sw"))
+        #expect(state.visibleRecentQueries.isEmpty)
+    }
 }

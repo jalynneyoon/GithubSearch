@@ -126,14 +126,14 @@ final class SearchViewController: UIViewController {
         }
 
         var snapshot = NSDiffableDataSourceSnapshot<Section, String>()
-        let recentQueries = state.recentSearches.items.map(\.query)
-        if state.isShowingRecentSearches, !recentQueries.isEmpty {
+        let recentQueries = state.visibleRecentQueries
+        if !recentQueries.isEmpty {
             snapshot.appendSections([.recent])
             snapshot.appendItems(recentQueries, toSection: .recent)
         }
         dataSource?.apply(snapshot, animatingDifferences: true)
 
-        collectionView.backgroundView = state.isShowingRecentSearches && recentQueries.isEmpty ? emptyLabel : nil
+        collectionView.backgroundView = state.isShowingEmptyRecents ? emptyLabel : nil
     }
 }
 

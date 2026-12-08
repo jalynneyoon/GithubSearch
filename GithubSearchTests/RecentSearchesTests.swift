@@ -88,4 +88,21 @@ struct RecentSearchesTests {
 
         #expect(searches.items == Array(stored.prefix(RecentSearches.limit)))
     }
+
+    @Test func dropsDuplicateAndBlankStoredItemsKeepingFirst() {
+        let stored = [
+            RecentSearch(query: "swift", searchedAt: date(3)),
+            RecentSearch(query: "  ", searchedAt: date(2)),
+            RecentSearch(query: "Swift", searchedAt: date(2)),
+            RecentSearch(query: "swift", searchedAt: date(1)),
+            RecentSearch(query: " kotlin  ui ", searchedAt: date(0))
+        ]
+
+        let searches = RecentSearches(stored)
+
+        #expect(searches.items == [
+            RecentSearch(query: "swift", searchedAt: date(3)),
+            RecentSearch(query: "kotlin ui", searchedAt: date(0))
+        ])
+    }
 }

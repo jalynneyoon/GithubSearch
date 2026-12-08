@@ -89,4 +89,47 @@ struct SearchViewModelTests {
         #expect(storage.saveCount == 0)
         #expect(searched == false)
     }
+
+    @Test func selectRecentPersistsAndEmitsSearch() {
+        let storage = InMemoryRecentSearchStorage([
+            RecentSearch(query: "swift", searchedAt: Date(timeIntervalSince1970: 2)),
+            RecentSearch(query: "kotlin", searchedAt: Date(timeIntervalSince1970: 1))
+        ])
+        let viewModel = SearchViewModel(storage: storage, now: { fixedDate })
+        var searched: [String] = []
+        viewModel.onSearch = { searched.append($0) }
+
+        viewModel.selectRecent("kotlin")
+
+        #expect(storage.items.map(\.query) == ["kotlin", "swift"])
+        #expect(storage.items.first?.searchedAt == fixedDate)
+        #expect(viewModel.state.query == "kotlin")
+        #expect(searched == ["kotlin"])
+    }
+
+    @Test func deleteRecentPersistsWithoutSearching() {
+        let storage = InMemoryRecentSearchStorage([
+            RecentSearch(query: "swift", searchedAt: Date(timeIntervalSince1970: 2)),
+            RecentSearch(query: "kotlin", searchedAt: Date(timeIntervalSince1970: 1))
+        ])
+        let viewModel = SearchViewModel(storage: storage)
+        var searched = false
+        viewModel.onSearch = { _ in searched = true }
+
+        viewModel.deleteRecent("swift")
+
+        #expect(storage.items.map(\.query) == ["kotlin"])
+        #expect(searched == false)
+    }
+
+    @Test func recentSearchesSurviveRelaunch() {
+        let storage = InMemoryRecentSearchStorage()
+        let first = SearchViewModel(storage: storage, now: { fixedDate })
+        first.submit("swift")
+        first.submit("kotlin")
+
+        let relaunched = SearchViewModel(storage: storage)
+
+        #expect(relaunched.state.recentSearches.items.map(\.query) == ["kotlin", "swift"])
+    }
 }

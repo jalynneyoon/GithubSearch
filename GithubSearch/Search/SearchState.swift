@@ -14,6 +14,14 @@ nonisolated struct SearchState: Equatable, Sendable {
     var isShowingRecentSearches: Bool {
         SearchQuery(query) == nil
     }
+
+    var visibleRecentQueries: [String] {
+        isShowingRecentSearches ? recentSearches.items.map(\.query) : []
+    }
+
+    var isShowingEmptyRecents: Bool {
+        isShowingRecentSearches && recentSearches.items.isEmpty
+    }
 }
 
 nonisolated enum SearchAction: Equatable, Sendable {

@@ -23,7 +23,7 @@
 - `SearchAction`: `queryChanged`, `submit(query, at:)`, `selectRecent(query, at:)`, `deleteRecent`, `clearRecents`
 - `SearchCommand`: `saveRecents([RecentSearch])`, `search(String)`
 - `SearchReducer.reduce(_ state: inout SearchState, _ action:) -> [SearchCommand]`: 시각은 Action에 담아 순수 함수로 유지
-- `SearchViewModel`: `send(_:)`, 상태 변경 알림, Command 실행. `search`는 `onSearch` 이벤트로 내보내고, API 호출은 #4에서 붙인다.
+- `SearchViewModel`: 동작별 메서드(`queryChanged`, `submit`, `selectRecent`, `deleteRecent`, `clearRecents`), 상태 변경 알림, Command 실행. `search`는 `onSearch` 이벤트로 내보내고, API 호출은 #4에서 붙인다.
 - 의존성: `RecentSearchStorage`, 현재 시각 `now: () -> Date`
 
 ## 3. 화면 흐름
