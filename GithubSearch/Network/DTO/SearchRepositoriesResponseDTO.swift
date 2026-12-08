@@ -22,7 +22,8 @@ nonisolated struct SearchRepositoriesResponseDTO: Decodable, Sendable {
         SearchPage(
             totalCount: totalCount,
             incompleteResults: incompleteResults,
-            items: items.map { $0.toDomain() }
+            items: items.compactMap { $0.toDomain() },
+            receivedCount: items.count
         )
     }
 }
@@ -31,7 +32,8 @@ nonisolated struct RepoSearchResultItemDTO: Decodable, Sendable {
     let id: Int
     let name: String
     let htmlURL: URL
-    let owner: RepoOwnerDTO
+    // API 스키마에서 owner는 nullable이다. 한 항목 때문에 페이지 전체 디코딩이 실패하지 않게 한다.
+    let owner: RepoOwnerDTO?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -40,8 +42,9 @@ nonisolated struct RepoSearchResultItemDTO: Decodable, Sendable {
         case owner
     }
 
-    func toDomain() -> GitHubRepo {
-        GitHubRepo(
+    func toDomain() -> GitHubRepo? {
+        guard let owner else { return nil }
+        return GitHubRepo(
             id: id,
             name: name,
             ownerLogin: owner.login,

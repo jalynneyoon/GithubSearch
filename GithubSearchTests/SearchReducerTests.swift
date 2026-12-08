@@ -52,7 +52,7 @@ struct SearchReducerTests {
         ]
         #expect(state.query == "swift ui")
         #expect(state.recentSearches.items == expected)
-        #expect(commands == [.saveRecents(expected), .search("swift ui")])
+        #expect(commands == [.saveRecents(expected), .fetch(query: "swift ui", page: 1, requestID: 1)])
     }
 
     @Test func submitWithBlankQueryDoesNothing() {
@@ -73,7 +73,7 @@ struct SearchReducerTests {
         #expect(state.query == "swift")
         #expect(state.recentSearches.items.map(\.query) == ["swift", "rust", "kotlin"])
         #expect(state.recentSearches.items.first?.searchedAt == date(10))
-        #expect(commands.last == .search("swift"))
+        #expect(commands.last == .fetch(query: "swift", page: 1, requestID: 1))
     }
 
     @Test func deleteRecentRemovesAndSaves() {

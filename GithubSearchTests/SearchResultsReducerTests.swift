@@ -1,0 +1,142 @@
+//
+//  SearchResultsReducerTests.swift
+//  GithubSearchTests
+//
+//  Created by JohyeonYoon on 12/8/26.
+//
+
+import Foundation
+import Testing
+@testable import GithubSearch
+
+struct SearchResultsReducerTests {
+
+    private let date = Date(timeIntervalSince1970: 0)
+
+    private func searched(_ query: String = "swift") -> SearchState {
+        var state = SearchState()
+        _ = SearchReducer.reduce(&state, .submit(query, searchedAt: date))
+        return state
+    }
+
+    private func loadedFirstPage(total: Int, ids: [Int] = Array(1...30)) -> SearchState {
+        var state = searched()
+        _ = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, makePage(ids, total: total)))
+        return state
+    }
+
+    @Test func submitStartsLoadingFirstPage() {
+        var state = SearchState()
+
+        let commands = SearchReducer.reduce(&state, .submit("swift", searchedAt: date))
+
+        #expect(state.results?.query == "swift")
+        #expect(state.results?.isLoading == true)
+        #expect(commands.last == .fetch(query: "swift", page: 1, requestID: 1))
+    }
+
+    @Test func responseShowsItemsAndTotalCount() {
+        let state = loadedFirstPage(total: 452_000, ids: [1, 2])
+
+        #expect(state.visibleResults?.items.map(\.id) == [1, 2])
+        #expect(state.results?.totalCountText == "452,000")
+        #expect(state.results?.isLoading == false)
+    }
+
+    @Test func loadNextPageRequestsFollowingPageAndAppends() {
+        var state = loadedFirstPage(total: 100)
+
+        let commands = SearchReducer.reduce(&state, .loadNextPage)
+        let secondPage = makePage(Array(31...60), total: 100)
+        _ = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, secondPage))
+
+        #expect(commands == [.fetch(query: "swift", page: 2, requestID: 2)])
+        #expect(state.results?.items.map(\.id) == Array(1...60))
+    }
+
+    @Test func doesNotRequestAgainWhileLoading() {
+        var state = loadedFirstPage(total: 100)
+        _ = SearchReducer.reduce(&state, .loadNextPage)
+
+        let commands = SearchReducer.reduce(&state, .loadNextPage)
+
+        #expect(commands.isEmpty)
+    }
+
+    @Test func removesDuplicateReposAcrossPages() {
+        var state = loadedFirstPage(total: 100, ids: [1, 2, 3])
+        _ = SearchReducer.reduce(&state, .loadNextPage)
+
+        _ = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, makePage([3, 4], total: 100)))
+
+        #expect(state.results?.items.map(\.id) == [1, 2, 3, 4])
+        #expect(state.results?.receivedCount == 5)
+    }
+
+    @Test(arguments: [
+        (total: 30, received: 30, hasMore: false),
+        (total: 31, received: 30, hasMore: true),
+        (total: 452_000, received: 990, hasMore: true),
+        (total: 452_000, received: 1_000, hasMore: false)
+    ])
+    func lastPageIsLimitedToThousand(total: Int, received: Int, hasMore: Bool) {
+        var state = searched()
+        let page = makePage([1], total: total, received: received)
+
+        _ = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, page))
+
+        #expect(state.results?.canLoadNextPage == hasMore)
+    }
+
+    @Test func emptyPageStopsPaging() {
+        var state = loadedFirstPage(total: 100)
+        _ = SearchReducer.reduce(&state, .loadNextPage)
+
+        _ = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, makePage([], total: 100)))
+
+        #expect(state.results?.canLoadNextPage == false)
+    }
+
+    @Test func ignoresResponseOfPreviousSearch() {
+        var state = searched("swift")
+        let staleID = state.requestID
+        _ = SearchReducer.reduce(&state, .submit("kotlin", searchedAt: date))
+
+        _ = SearchReducer.reduce(&state, .searchResponse(requestID: staleID, makePage([1], total: 1)))
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: staleID))
+
+        #expect(state.results?.query == "kotlin")
+        #expect(state.results?.items.isEmpty == true)
+        #expect(state.results?.isLoading == true)
+        #expect(state.results?.hasFailed == false)
+    }
+
+    @Test func failureStopsLoadingAndPaging() {
+        var state = searched()
+
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID))
+
+        #expect(state.results?.isLoading == false)
+        #expect(state.results?.hasFailed == true)
+        #expect(SearchReducer.reduce(&state, .loadNextPage).isEmpty)
+    }
+
+    @Test func clearingQueryCancelsAndShowsRecents() {
+        var state = searched()
+
+        let commands = SearchReducer.reduce(&state, .queryChanged(""))
+
+        #expect(commands == [.cancelFetch])
+        #expect(state.results == nil)
+        #expect(state.isShowingRecentSearches)
+    }
+
+    @Test func typingKeepsPreviousResults() {
+        var state = loadedFirstPage(total: 100, ids: [1])
+
+        let commands = SearchReducer.reduce(&state, .queryChanged("kot"))
+
+        #expect(commands.isEmpty)
+        #expect(state.visibleResults?.items.map(\.id) == [1])
+    }
+}
