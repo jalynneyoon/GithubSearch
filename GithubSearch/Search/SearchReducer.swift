@@ -30,10 +30,15 @@ nonisolated enum SearchReducer {
             return fetch(&state)
 
         case .searchResponse(let requestID, let page):
-            return receive(requestID, &state) { $0.append(page) }
+            let countBefore = state.results?.items.count
+            guard receive(requestID, &state, update: { $0.append(page) }) else { return [] }
+            // 새로 보일 항목이 없으면 마지막 셀이 다시 나타나지 않아 화면이 다음 페이지를 요청하지 못한다.
+            let addedNothing = state.results?.items.count == countBefore
+            return addedNothing && state.results?.canLoadNextPage == true ? fetch(&state) : []
 
         case .searchFailed(let requestID):
-            return receive(requestID, &state) { $0.fail() }
+            receive(requestID, &state) { $0.fail() }
+            return []
         }
     }
 
@@ -60,15 +65,16 @@ nonisolated enum SearchReducer {
         return [.fetch(query: results.query, page: results.nextPage, requestID: state.requestID)]
     }
 
-    // 취소가 응답보다 늦게 처리될 수 있어, 지금 기다리는 요청의 결과만 반영한다.
+    // 취소한 요청도 응답이나 CancellationError로 돌아온다. 지금 기다리는 요청의 결과만 반영해 걸러낸다.
+    @discardableResult
     private static func receive(
         _ requestID: Int,
         _ state: inout SearchState,
         update: (inout SearchResults) -> Void
-    ) -> [SearchCommand] {
-        guard requestID == state.requestID, var results = state.results, results.isLoading else { return [] }
+    ) -> Bool {
+        guard requestID == state.requestID, var results = state.results, results.isLoading else { return false }
         update(&results)
         state.results = results
-        return []
+        return true
     }
 }

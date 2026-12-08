@@ -73,6 +73,40 @@ struct SearchResultsReducerTests {
         #expect(state.results?.receivedCount == 5)
     }
 
+    @Test func pageWithoutNewItemsRequestsFollowingPage() {
+        var state = loadedFirstPage(total: 100)
+        _ = SearchReducer.reduce(&state, .loadNextPage)
+
+        let page = makePage(Array(1...30), total: 100)
+
+        let commands = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, page))
+
+        #expect(commands == [.fetch(query: "swift", page: 3, requestID: 3)])
+    }
+
+    @Test func pageOfOnlyDroppedItemsRequestsFollowingPage() {
+        var state = loadedFirstPage(total: 100)
+        _ = SearchReducer.reduce(&state, .loadNextPage)
+
+        let page = makePage([], total: 100, received: 30)
+
+        let commands = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, page))
+
+        #expect(commands == [.fetch(query: "swift", page: 3, requestID: 3)])
+    }
+
+    @Test func lastPageWithoutNewItemsStops() {
+        var state = loadedFirstPage(total: 60)
+        _ = SearchReducer.reduce(&state, .loadNextPage)
+
+        let page = makePage(Array(1...30), total: 60)
+
+        let commands = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, page))
+
+        #expect(commands.isEmpty)
+        #expect(state.results?.canLoadNextPage == false)
+    }
+
     @Test(arguments: [
         (total: 30, received: 30, hasMore: false),
         (total: 31, received: 30, hasMore: true),

@@ -79,10 +79,8 @@ final class SearchViewModel {
         fetchTask = Task { [weak self, client] in
             do {
                 let result = try await client.search(query: query, page: page)
-                guard !Task.isCancelled else { return }
                 self?.dispatch(.searchResponse(requestID: requestID, result))
             } catch {
-                guard !Task.isCancelled else { return }
                 self?.dispatch(.searchFailed(requestID: requestID))
             }
         }
