@@ -13,7 +13,8 @@ nonisolated protocol HTTPClient: Sendable {
 }
 
 nonisolated enum NetworkError: Error, Equatable, Sendable {
-    case badStatus(Int)
+    /// headers의 이름은 소문자다
+    case badStatus(Int, headers: [String: String])
     case invalidResponse
 }
 
@@ -30,8 +31,16 @@ nonisolated struct URLSessionHTTPClient: HTTPClient {
             throw NetworkError.invalidResponse
         }
         guard (200..<300).contains(http.statusCode) else {
-            throw NetworkError.badStatus(http.statusCode)
+            throw NetworkError.badStatus(http.statusCode, headers: Self.lowercasedHeaders(of: http))
         }
         return (data, http)
+    }
+
+    private static func lowercasedHeaders(of response: HTTPURLResponse) -> [String: String] {
+        var headers: [String: String] = [:]
+        for case let (name as String, value as String) in response.allHeaderFields {
+            headers[name.lowercased()] = value
+        }
+        return headers
     }
 }

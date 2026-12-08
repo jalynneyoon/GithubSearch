@@ -12,8 +12,7 @@ final class RepoWebViewController: UIViewController {
     private let initialURL: URL
     private let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
     private let progressView = UIProgressView(progressViewStyle: .bar)
-    private let failureView = UIView()
-    private let failureLabel = UILabel()
+    private let failureView = StatusView()
     private lazy var backItem = makeToolbarItem("chevron.backward", label: "뒤로") {
         $0.moveInHistory { $0.goBack() }
     }
@@ -83,39 +82,13 @@ final class RepoWebViewController: UIViewController {
     }
 
     private func configureFailureView() {
-        failureLabel.textColor = .secondaryLabel
-        failureLabel.textAlignment = .center
-        failureLabel.numberOfLines = 0
-        failureLabel.font = .preferredFont(forTextStyle: .body)
-        failureLabel.adjustsFontForContentSizeCategory = true
-
-        var retryConfiguration = UIButton.Configuration.bordered()
-        retryConfiguration.title = "다시 시도"
-        let retryButton = UIButton(configuration: retryConfiguration, primaryAction: UIAction { [weak self] _ in
-            self?.retry()
-        })
-
-        let stack = UIStackView(arrangedSubviews: [failureLabel, retryButton])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = 16
-        stack.translatesAutoresizingMaskIntoConstraints = false
-
-        // 웹 전체를 덮어, 실패 전 페이지가 비쳐 보이거나 그 아래 링크가 눌리지 않게 한다.
-        failureView.backgroundColor = .systemBackground
-        failureView.isHidden = true
-        failureView.accessibilityViewIsModal = true
         failureView.translatesAutoresizingMaskIntoConstraints = false
-        failureView.addSubview(stack)
         view.addSubview(failureView)
         NSLayoutConstraint.activate([
             failureView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             failureView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             failureView.topAnchor.constraint(equalTo: view.topAnchor),
-            failureView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            stack.centerYAnchor.constraint(equalTo: failureView.safeAreaLayoutGuide.centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: failureView.readableContentGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: failureView.readableContentGuide.trailingAnchor)
+            failureView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
     }
 
@@ -170,13 +143,12 @@ final class RepoWebViewController: UIViewController {
     private func showFailure(_ error: Error) {
         guard let message = WebLoadFailure.message(for: error) else { return }
         failedURL = (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL
-        failureLabel.text = message
-        failureView.isHidden = false
+        failureView.show(message: message, actionTitle: "다시 시도") { [weak self] in self?.retry() }
     }
 
     // 같은 문서 안 이동(pushState로 쌓인 기록)은 탐색 시작 콜백이 오지 않아 실패 화면이 남는다.
     private func moveInHistory(_ move: (WKWebView) -> Void) {
-        failureView.isHidden = true
+        failureView.hide()
         move(webView)
     }
 
@@ -190,14 +162,14 @@ final class RepoWebViewController: UIViewController {
     }
 
     private func retry() {
-        failureView.isHidden = true
+        failureView.hide()
         webView.load(URLRequest(url: failedURL ?? webView.url ?? initialURL))
     }
 }
 
 extension RepoWebViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
-        failureView.isHidden = true
+        failureView.hide()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) {

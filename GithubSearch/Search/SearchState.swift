@@ -38,8 +38,9 @@ nonisolated enum SearchAction: Equatable, Sendable {
     case deleteRecent(String)
     case clearRecents
     case loadNextPage
+    case retry
     case searchResponse(requestID: Int, SearchPage)
-    case searchFailed(requestID: Int)
+    case searchFailed(requestID: Int, SearchFailure)
 }
 
 nonisolated enum SearchCommand: Equatable, Sendable {

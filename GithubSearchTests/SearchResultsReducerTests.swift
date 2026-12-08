@@ -31,7 +31,7 @@ struct SearchResultsReducerTests {
         let commands = SearchReducer.reduce(&state, .submit("swift", searchedAt: date))
 
         #expect(state.results?.query == "swift")
-        #expect(state.results?.isLoading == true)
+        #expect(state.results?.paging == .loading)
         #expect(commands.last == .fetch(query: "swift", page: 1, requestID: 1))
     }
 
@@ -40,7 +40,7 @@ struct SearchResultsReducerTests {
 
         #expect(state.visibleResults?.items.map(\.id) == [1, 2])
         #expect(state.results?.totalCountText == "452,000")
-        #expect(state.results?.isLoading == false)
+        #expect(state.results?.paging == .ready)
     }
 
     @Test func loadNextPageRequestsFollowingPageAndAppends() {
@@ -137,22 +137,85 @@ struct SearchResultsReducerTests {
         _ = SearchReducer.reduce(&state, .submit("kotlin", searchedAt: date))
 
         _ = SearchReducer.reduce(&state, .searchResponse(requestID: staleID, makePage([1], total: 1)))
-        _ = SearchReducer.reduce(&state, .searchFailed(requestID: staleID))
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: staleID, .other))
 
         #expect(state.results?.query == "kotlin")
         #expect(state.results?.items.isEmpty == true)
-        #expect(state.results?.isLoading == true)
-        #expect(state.results?.hasFailed == false)
+        #expect(state.results?.paging == .loading)
     }
 
-    @Test func failureStopsLoadingAndPaging() {
+    @Test func failureKeepsKindAndStopsPaging() {
         var state = searched()
 
-        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID))
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .offline))
 
-        #expect(state.results?.isLoading == false)
-        #expect(state.results?.hasFailed == true)
+        #expect(state.results?.paging == .failed(.offline))
         #expect(SearchReducer.reduce(&state, .loadNextPage).isEmpty)
+    }
+
+    @Test func retryAfterFirstPageFailureRequestsFirstPage() {
+        var state = searched()
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .other))
+
+        let commands = SearchReducer.reduce(&state, .retry)
+
+        #expect(commands == [.fetch(query: "swift", page: 1, requestID: 2)])
+        #expect(state.results?.paging == .loading)
+    }
+
+    @Test func retryAfterNextPageFailureKeepsItemsAndRequestsThatPage() {
+        var state = loadedFirstPage(total: 100)
+        _ = SearchReducer.reduce(&state, .loadNextPage)
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .rateLimited(resetAt: nil)))
+
+        let commands = SearchReducer.reduce(&state, .retry)
+
+        #expect(commands == [.fetch(query: "swift", page: 2, requestID: 3)])
+        #expect(state.results?.items.map(\.id) == Array(1...30))
+    }
+
+    @Test func retryIgnoredForInvalidQuery() {
+        var state = searched()
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .invalidQuery))
+
+        let commands = SearchReducer.reduce(&state, .retry)
+
+        #expect(commands.isEmpty)
+        #expect(state.results?.paging == .failed(.invalidQuery))
+    }
+
+    @Test func invalidQueryOnNextPageEndsListWithoutFailure() {
+        var state = loadedFirstPage(total: 100)
+        _ = SearchReducer.reduce(&state, .loadNextPage)
+
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .invalidQuery))
+
+        #expect(state.results?.paging == .finished)
+        #expect(state.results?.items.map(\.id) == Array(1...30))
+        #expect(SearchReducer.reduce(&state, .loadNextPage).isEmpty)
+    }
+
+    @Test func retryIgnoredWithoutFailure() {
+        var state = loadedFirstPage(total: 100)
+
+        #expect(SearchReducer.reduce(&state, .retry).isEmpty)
+    }
+
+    @Test func firstPageWithoutResultsHasNoResults() {
+        var state = searched()
+
+        _ = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, makePage([], total: 0)))
+
+        #expect(state.results?.hasNoResults == true)
+    }
+
+    @Test func loadingLoadedOrFailedResultsAreNotNoResults() {
+        var failed = searched()
+        _ = SearchReducer.reduce(&failed, .searchFailed(requestID: failed.requestID, .other))
+
+        #expect(loadedFirstPage(total: 100).results?.hasNoResults == false)
+        #expect(searched().results?.hasNoResults == false)
+        #expect(failed.results?.hasNoResults == false)
     }
 
     @Test func clearingQueryCancelsAndShowsRecents() {

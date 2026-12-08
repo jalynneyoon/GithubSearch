@@ -57,6 +57,10 @@ final class SearchViewModel {
         dispatch(.loadNextPage)
     }
 
+    func retry() {
+        dispatch(.retry)
+    }
+
     private func dispatch(_ action: SearchAction) {
         let commands = SearchReducer.reduce(&state, action)
         commands.forEach(execute)
@@ -81,7 +85,7 @@ final class SearchViewModel {
                 let result = try await client.search(query: query, page: page)
                 self?.dispatch(.searchResponse(requestID: requestID, result))
             } catch {
-                self?.dispatch(.searchFailed(requestID: requestID))
+                self?.dispatch(.searchFailed(requestID: requestID, SearchFailure(error: error)))
             }
         }
     }

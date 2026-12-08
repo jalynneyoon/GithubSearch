@@ -15,12 +15,15 @@ struct WebLoadFailureTests {
         #expect(WebLoadFailure.message(for: URLError(.cancelled)) == nil)
     }
 
-    @Test(arguments: [URLError.Code.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed])
+    @Test(arguments: [
+        URLError.Code.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed,
+        .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed
+    ])
     func reportsOffline(code: URLError.Code) {
         #expect(WebLoadFailure.message(for: URLError(code)) == WebLoadFailure.offlineMessage)
     }
 
-    @Test(arguments: [URLError.Code.timedOut, .cannotFindHost, .badServerResponse])
+    @Test(arguments: [URLError.Code.timedOut, .badServerResponse, .secureConnectionFailed])
     func reportsOtherURLErrors(code: URLError.Code) {
         #expect(WebLoadFailure.message(for: URLError(code)) == WebLoadFailure.genericMessage)
     }

@@ -39,10 +39,77 @@ struct GitHubSearchRepositoriesClientTests {
         #expect(page.items.map(\.ownerLogin) == ["swiftlang"])
     }
 
-    @Test func passesNetworkErrorThrough() async {
-        let client = GitHubSearchRepositoriesClient(http: StubHTTPClient(result: .failure(.badStatus(403))))
+    @Test(arguments: [403, 500])
+    func passesBadStatusWithoutRateLimitHeadersThrough(status: Int) async {
+        let error = NetworkError.badStatus(status, headers: [:])
+        let client = GitHubSearchRepositoriesClient(http: StubHTTPClient(result: .failure(error)))
 
-        await #expect(throws: NetworkError.badStatus(403)) {
+        await #expect(throws: error) {
+            try await client.search(query: "swift", page: 1)
+        }
+    }
+
+    @Test(arguments: [403, 429])
+    func readsRateLimitReset(status: Int) async {
+        let headers = ["x-ratelimit-remaining": "0", "x-ratelimit-reset": "1765000000"]
+        let client = GitHubSearchRepositoriesClient(
+            http: StubHTTPClient(result: .failure(.badStatus(status, headers: headers)))
+        )
+
+        await #expect(throws: SearchRepositoriesClientError.rateLimited(
+            resetAt: Date(timeIntervalSince1970: 1_765_000_000)
+        )) {
+            try await client.search(query: "swift", page: 1)
+        }
+    }
+
+    @Test func prefersRetryAfterOverReset() async {
+        let headers = ["x-ratelimit-remaining": "0", "x-ratelimit-reset": "1765000000", "retry-after": "30"]
+        let client = GitHubSearchRepositoriesClient(
+            http: StubHTTPClient(result: .failure(.badStatus(429, headers: headers))),
+            now: { Date(timeIntervalSince1970: 100) }
+        )
+
+        await #expect(throws: SearchRepositoriesClientError.rateLimited(resetAt: Date(timeIntervalSince1970: 130))) {
+            try await client.search(query: "swift", page: 1)
+        }
+    }
+
+    @Test func rateLimitWithoutTimeHasNoResetDate() async {
+        let client = GitHubSearchRepositoriesClient(
+            http: StubHTTPClient(result: .failure(.badStatus(403, headers: ["x-ratelimit-remaining": "0"])))
+        )
+
+        await #expect(throws: SearchRepositoriesClientError.rateLimited(resetAt: nil)) {
+            try await client.search(query: "swift", page: 1)
+        }
+    }
+
+    @Test func tooManyRequestsWithoutHeadersIsRateLimit() async {
+        let client = GitHubSearchRepositoriesClient(
+            http: StubHTTPClient(result: .failure(.badStatus(429, headers: [:])))
+        )
+
+        await #expect(throws: SearchRepositoriesClientError.rateLimited(resetAt: nil)) {
+            try await client.search(query: "swift", page: 1)
+        }
+    }
+
+    @Test func remainingQuotaIsNotRateLimit() async {
+        let error = NetworkError.badStatus(403, headers: ["x-ratelimit-remaining": "3", "x-ratelimit-reset": "1"])
+        let client = GitHubSearchRepositoriesClient(http: StubHTTPClient(result: .failure(error)))
+
+        await #expect(throws: error) {
+            try await client.search(query: "swift", page: 1)
+        }
+    }
+
+    @Test func reportsUnprocessableQuery() async {
+        let client = GitHubSearchRepositoriesClient(
+            http: StubHTTPClient(result: .failure(.badStatus(422, headers: [:])))
+        )
+
+        await #expect(throws: SearchRepositoriesClientError.invalidQuery) {
             try await client.search(query: "swift", page: 1)
         }
     }

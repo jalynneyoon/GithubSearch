@@ -19,14 +19,10 @@ nonisolated enum WebLoadFailure {
             return nil
         }
         guard let urlError = error as? URLError else { return genericMessage }
-        switch urlError.code {
         // 페이지 안에서 다른 링크를 빠르게 누르면 이전 탐색이 이 코드로 끝난다.
-        case .cancelled:
+        if urlError.code == .cancelled {
             return nil
-        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed:
-            return offlineMessage
-        default:
-            return genericMessage
         }
+        return urlError.isOffline ? offlineMessage : genericMessage
     }
 }

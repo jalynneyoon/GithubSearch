@@ -17,7 +17,12 @@ private final class StatusStubProtocol: URLProtocol {
     override func startLoading() {
         guard let url = request.url,
               let status = Int(url.lastPathComponent),
-              let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil) else {
+              let response = HTTPURLResponse(
+                url: url,
+                statusCode: status,
+                httpVersion: nil,
+                headerFields: ["X-RateLimit-Remaining": "0"]
+              ) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
@@ -50,11 +55,18 @@ struct URLSessionHTTPClientTests {
     }
 
     @Test(arguments: [304, 403, 422, 429, 500])
-    func throwsBadStatusOtherwise(_ status: Int) async throws {
+    func throwsBadStatusWithLowercasedHeadersOtherwise(_ status: Int) async throws {
         let request = try request(status: status)
 
-        await #expect(throws: NetworkError.badStatus(status)) {
+        let error = await #expect(throws: NetworkError.self) {
             try await client.data(for: request)
         }
+
+        guard case .badStatus(let code, let headers) = error else {
+            Issue.record("badStatus가 아니다: \(String(describing: error))")
+            return
+        }
+        #expect(code == status)
+        #expect(headers["x-ratelimit-remaining"] == "0")
     }
 }

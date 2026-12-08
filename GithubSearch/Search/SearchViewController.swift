@@ -10,13 +10,13 @@ import UIKit
 final class SearchViewController: UIViewController {
     private nonisolated enum Section: Hashable {
         case recent
-        // 총 개수가 바뀔 때만 섹션이 바뀌어 헤더가 다시 그려진다.
-        case results(totalCountText: String)
+        case results
     }
 
     private nonisolated enum Item: Hashable {
         case recent(String)
         case repo(GitHubRepo)
+        case pageFailure(SearchFailure)
     }
 
     private let viewModel: SearchViewModel
@@ -24,7 +24,7 @@ final class SearchViewController: UIViewController {
     private let searchController = UISearchController(searchResultsController: nil)
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>?
-    private let messageLabel = UILabel()
+    private let statusView = StatusView()
 
     init(viewModel: SearchViewModel, imageLoader: ImageLoader) {
         self.viewModel = viewModel
@@ -43,7 +43,6 @@ final class SearchViewController: UIViewController {
         view.backgroundColor = .systemBackground
         configureSearchController()
         configureCollectionView()
-        configureMessageLabel()
 
         viewModel.onStateChange = { [weak self] state in
             self?.render(state)
@@ -71,6 +70,7 @@ final class SearchViewController: UIViewController {
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         collectionView.keyboardDismissMode = .onDrag
         collectionView.delegate = self
+        collectionView.backgroundView = statusView
         view.addSubview(collectionView)
         NSLayoutConstraint.activate([
             collectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -98,6 +98,11 @@ final class SearchViewController: UIViewController {
         let repoRegistration = UICollectionView.CellRegistration<RepoCell, GitHubRepo> { [imageLoader] cell, _, repo in
             cell.configure(with: repo, imageLoader: imageLoader)
         }
+        typealias FailureRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, SearchFailure>
+        let failureRegistration = FailureRegistration { cell, _, failure in
+            cell.contentConfiguration = Self.pageFailureContent(for: failure)
+            cell.accessibilityTraits = failure.isRetryable ? .button : .staticText
+        }
         return UICollectionViewDiffableDataSource<Section, Item>(
             collectionView: collectionView
         ) { collectionView, indexPath, item in
@@ -106,6 +111,8 @@ final class SearchViewController: UIViewController {
                 collectionView.dequeueConfiguredReusableCell(using: recentRegistration, for: indexPath, item: query)
             case .repo(let repo):
                 collectionView.dequeueConfiguredReusableCell(using: repoRegistration, for: indexPath, item: repo)
+            case .pageFailure(let failure):
+                collectionView.dequeueConfiguredReusableCell(using: failureRegistration, for: indexPath, item: failure)
             }
         }
     }
@@ -118,12 +125,8 @@ final class SearchViewController: UIViewController {
         }
         let resultsHeaderRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
             elementKind: UICollectionView.elementKindSectionHeader
-        ) { [weak dataSource] header, _, indexPath in
-            var content = UIListContentConfiguration.plainHeader()
-            if case .results(let totalCountText) = dataSource?.sectionIdentifier(for: indexPath.section) {
-                content.text = "검색 결과 \(totalCountText)개"
-            }
-            header.contentConfiguration = content
+        ) { [weak self] header, _, _ in
+            self?.configureResultsHeader(header)
         }
         dataSource.supplementaryViewProvider = { [weak dataSource] collectionView, _, indexPath in
             switch dataSource?.sectionIdentifier(for: indexPath.section) {
@@ -148,12 +151,34 @@ final class SearchViewController: UIViewController {
         return .init(customView: button, placement: .trailing(), reservedLayoutWidth: .custom(44))
     }
 
-    private func configureMessageLabel() {
-        messageLabel.textColor = .secondaryLabel
-        messageLabel.textAlignment = .center
-        messageLabel.numberOfLines = 0
-        messageLabel.font = .preferredFont(forTextStyle: .body)
-        messageLabel.adjustsFontForContentSizeCategory = true
+    private static func pageFailureContent(for failure: SearchFailure) -> UIListContentConfiguration {
+        var content = UIListContentConfiguration.cell()
+        content.text = failure.message()
+        content.textProperties.color = .secondaryLabel
+        content.textProperties.alignment = .center
+        if failure.isRetryable {
+            content.secondaryText = "다시 시도"
+            content.secondaryTextProperties.color = .tintColor
+            content.secondaryTextProperties.font = .preferredFont(forTextStyle: .body)
+            content.secondaryTextProperties.alignment = .center
+        }
+        return content
+    }
+
+    private func configureResultsHeader(_ header: UICollectionViewListCell) {
+        var content = UIListContentConfiguration.plainHeader()
+        content.text = viewModel.state.visibleResults.map { "검색 결과 \($0.totalCountText)개" }
+        header.contentConfiguration = content
+    }
+
+    // 섹션을 다시 만들지 않으므로 총 개수가 바뀌어도 헤더가 다시 그려지지 않는다. 보이는 헤더만 직접 고친다.
+    private func updateVisibleResultsHeader() {
+        guard let section = dataSource?.snapshot().indexOfSection(.results),
+              let header = collectionView.supplementaryView(
+                forElementKind: UICollectionView.elementKindSectionHeader,
+                at: IndexPath(item: 0, section: section)
+              ) as? UICollectionViewListCell else { return }
+        configureResultsHeader(header)
     }
 
     private func render(_ state: SearchState) {
@@ -167,25 +192,37 @@ final class SearchViewController: UIViewController {
             snapshot.appendSections([.recent])
             snapshot.appendItems(recentQueries.map(Item.recent), toSection: .recent)
         }
-        if let results = state.visibleResults, results.nextPage > 1 {
-            let section = Section.results(totalCountText: results.totalCountText)
-            snapshot.appendSections([section])
-            snapshot.appendItems(results.items.map(Item.repo), toSection: section)
+        if let results = state.visibleResults, results.nextPage > 1, !results.hasNoResults {
+            snapshot.appendSections([.results])
+            snapshot.appendItems(results.items.map(Item.repo), toSection: .results)
+            if let failure = results.failure {
+                snapshot.appendItems([.pageFailure(failure)], toSection: .results)
+            }
         }
         dataSource?.apply(snapshot, animatingDifferences: true)
-
-        messageLabel.text = message(for: state)
-        collectionView.backgroundView = messageLabel.text == nil ? nil : messageLabel
+        updateVisibleResultsHeader()
+        renderStatus(state)
     }
 
-    private func message(for state: SearchState) -> String? {
+    private func renderStatus(_ state: SearchState) {
         if state.isShowingEmptyRecents {
-            return "최근 검색어가 없습니다"
+            statusView.show(message: "최근 검색어가 없습니다")
+            return
         }
-        if let results = state.visibleResults, results.hasFailed, results.items.isEmpty {
-            return "검색하지 못했습니다"
+        guard let results = state.visibleResults else {
+            statusView.hide()
+            return
         }
-        return nil
+        if results.hasNoResults {
+            statusView.show(message: "'\(results.query)'에 대한 검색 결과가 없습니다")
+        } else if results.nextPage > 1 {
+            statusView.hide()
+        } else if let failure = results.failure {
+            let retry: (() -> Void)? = failure.isRetryable ? { [weak self] in self?.viewModel.retry() } : nil
+            statusView.show(message: failure.message(), actionTitle: "다시 시도", action: retry)
+        } else {
+            statusView.showLoading()
+        }
     }
 }
 
@@ -214,9 +251,18 @@ extension SearchViewController: UICollectionViewDelegate {
         case .repo(let repo):
             let webViewController = RepoWebViewController(url: repo.htmlURL, title: repo.name)
             navigationController?.pushViewController(webViewController, animated: true)
+        case .pageFailure:
+            viewModel.retry()
         case nil:
             break
         }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
+        if case .pageFailure(let failure) = dataSource?.itemIdentifier(for: indexPath) {
+            return failure.isRetryable
+        }
+        return true
     }
 
     func collectionView(
