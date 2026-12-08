@@ -18,8 +18,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let viewModel = SearchViewModel(storage: UserDefaultsRecentSearchStorage())
-        let root = SearchViewController(viewModel: viewModel)
+        let http = URLSessionHTTPClient()
+        let viewModel = SearchViewModel(
+            storage: UserDefaultsRecentSearchStorage(),
+            client: GitHubSearchRepositoriesClient(http: http)
+        )
+        let root = SearchViewController(viewModel: viewModel, imageLoader: ImageLoader(http: http))
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = UINavigationController(rootViewController: root)

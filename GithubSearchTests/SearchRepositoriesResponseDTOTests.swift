@@ -41,6 +41,22 @@ struct SearchRepositoriesResponseDTOTests {
                 htmlURL: try #require(URL(string: "https://github.com/openstack/swift"))
             )
         ])
+        #expect(page.receivedCount == 2)
+    }
+
+    @Test func dropsItemWithoutOwnerButCountsIt() throws {
+        let data = Data(#"""
+        {"total_count": 2, "incomplete_results": false, "items": [
+            {"id": 1, "name": "a", "html_url": "https://github.com/x/a", "owner": null},
+            {"id": 2, "name": "b", "html_url": "https://github.com/y/b",
+             "owner": {"login": "y", "avatar_url": "https://avatars.githubusercontent.com/u/2"}}
+        ]}
+        """#.utf8)
+
+        let page = try JSONDecoder().decode(SearchRepositoriesResponseDTO.self, from: data).toDomain()
+
+        #expect(page.items.map(\.id) == [2])
+        #expect(page.receivedCount == 2)
     }
 
     @Test func failsWhenRequiredFieldIsMissing() {

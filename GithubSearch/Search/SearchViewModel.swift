@@ -16,13 +16,19 @@ final class SearchViewModel {
     }
 
     var onStateChange: ((SearchState) -> Void)?
-    var onSearch: ((String) -> Void)?
 
     private let storage: any RecentSearchStorage
+    private let client: any SearchRepositoriesClient
     private let now: () -> Date
+    private(set) var fetchTask: Task<Void, Never>?
 
-    init(storage: any RecentSearchStorage, now: @escaping () -> Date = Date.init) {
+    init(
+        storage: any RecentSearchStorage,
+        client: any SearchRepositoriesClient,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.storage = storage
+        self.client = client
         self.now = now
         state = SearchState(recentSearches: RecentSearches(storage.load()))
     }
@@ -47,6 +53,10 @@ final class SearchViewModel {
         dispatch(.clearRecents)
     }
 
+    func loadNextPage() {
+        dispatch(.loadNextPage)
+    }
+
     private func dispatch(_ action: SearchAction) {
         let commands = SearchReducer.reduce(&state, action)
         commands.forEach(execute)
@@ -56,8 +66,23 @@ final class SearchViewModel {
         switch command {
         case .saveRecents(let items):
             storage.save(items)
-        case .search(let query):
-            onSearch?(query)
+        case .fetch(let query, let page, let requestID):
+            fetch(query: query, page: page, requestID: requestID)
+        case .cancelFetch:
+            fetchTask?.cancel()
+            fetchTask = nil
+        }
+    }
+
+    private func fetch(query: String, page: Int, requestID: Int) {
+        fetchTask?.cancel()
+        fetchTask = Task { [weak self, client] in
+            do {
+                let result = try await client.search(query: query, page: page)
+                self?.dispatch(.searchResponse(requestID: requestID, result))
+            } catch {
+                self?.dispatch(.searchFailed(requestID: requestID))
+            }
         }
     }
 }

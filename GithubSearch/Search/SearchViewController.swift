@@ -8,18 +8,27 @@
 import UIKit
 
 final class SearchViewController: UIViewController {
-    private nonisolated enum Section {
+    private nonisolated enum Section: Hashable {
         case recent
+        // 총 개수가 바뀔 때만 섹션이 바뀌어 헤더가 다시 그려진다.
+        case results(totalCountText: String)
+    }
+
+    private nonisolated enum Item: Hashable {
+        case recent(String)
+        case repo(GitHubRepo)
     }
 
     private let viewModel: SearchViewModel
+    private let imageLoader: ImageLoader
     private let searchController = UISearchController(searchResultsController: nil)
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
-    private var dataSource: UICollectionViewDiffableDataSource<Section, String>?
-    private let emptyLabel = UILabel()
+    private var dataSource: UICollectionViewDiffableDataSource<Section, Item>?
+    private let messageLabel = UILabel()
 
-    init(viewModel: SearchViewModel) {
+    init(viewModel: SearchViewModel, imageLoader: ImageLoader) {
         self.viewModel = viewModel
+        self.imageLoader = imageLoader
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -34,7 +43,7 @@ final class SearchViewController: UIViewController {
         view.backgroundColor = .systemBackground
         configureSearchController()
         configureCollectionView()
-        configureEmptyLabel()
+        configureMessageLabel()
 
         viewModel.onStateChange = { [weak self] state in
             self?.render(state)
@@ -69,9 +78,14 @@ final class SearchViewController: UIViewController {
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
+        let dataSource = makeDataSource()
+        configureHeaders(of: dataSource)
+        self.dataSource = dataSource
+    }
 
-        typealias CellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String>
-        let cellRegistration = CellRegistration { [weak self] cell, _, query in
+    private func makeDataSource() -> UICollectionViewDiffableDataSource<Section, Item> {
+        typealias RecentRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String>
+        let recentRegistration = RecentRegistration { [weak self] cell, _, query in
             var content = cell.defaultContentConfiguration()
             content.text = query
             content.image = UIImage(systemName: "clock.arrow.circlepath")
@@ -81,21 +95,44 @@ final class SearchViewController: UIViewController {
                 self?.viewModel.deleteRecent(query)
             })]
         }
-        let headerRegistration = UICollectionView.SupplementaryRegistration<RecentSearchHeaderView>(
+        let repoRegistration = UICollectionView.CellRegistration<RepoCell, GitHubRepo> { [imageLoader] cell, _, repo in
+            cell.configure(with: repo, imageLoader: imageLoader)
+        }
+        return UICollectionViewDiffableDataSource<Section, Item>(
+            collectionView: collectionView
+        ) { collectionView, indexPath, item in
+            switch item {
+            case .recent(let query):
+                collectionView.dequeueConfiguredReusableCell(using: recentRegistration, for: indexPath, item: query)
+            case .repo(let repo):
+                collectionView.dequeueConfiguredReusableCell(using: repoRegistration, for: indexPath, item: repo)
+            }
+        }
+    }
+
+    private func configureHeaders(of dataSource: UICollectionViewDiffableDataSource<Section, Item>) {
+        let recentHeaderRegistration = UICollectionView.SupplementaryRegistration<RecentSearchHeaderView>(
             elementKind: UICollectionView.elementKindSectionHeader
         ) { [weak self] header, _, _ in
             header.onClearAll = { self?.viewModel.clearRecents() }
         }
-
-        let dataSource = UICollectionViewDiffableDataSource<Section, String>(
-            collectionView: collectionView
-        ) { collectionView, indexPath, query in
-            collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: query)
+        let resultsHeaderRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(
+            elementKind: UICollectionView.elementKindSectionHeader
+        ) { [weak dataSource] header, _, indexPath in
+            var content = UIListContentConfiguration.plainHeader()
+            if case .results(let totalCountText) = dataSource?.sectionIdentifier(for: indexPath.section) {
+                content.text = "검색 결과 \(totalCountText)개"
+            }
+            header.contentConfiguration = content
         }
-        dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
-            collectionView.dequeueConfiguredReusableSupplementary(using: headerRegistration, for: indexPath)
+        dataSource.supplementaryViewProvider = { [weak dataSource] collectionView, _, indexPath in
+            switch dataSource?.sectionIdentifier(for: indexPath.section) {
+            case .results:
+                collectionView.dequeueConfiguredReusableSupplementary(using: resultsHeaderRegistration, for: indexPath)
+            default:
+                collectionView.dequeueConfiguredReusableSupplementary(using: recentHeaderRegistration, for: indexPath)
+            }
         }
-        self.dataSource = dataSource
     }
 
     private static func deleteAccessory(
@@ -111,13 +148,12 @@ final class SearchViewController: UIViewController {
         return .init(customView: button, placement: .trailing(), reservedLayoutWidth: .custom(44))
     }
 
-    private func configureEmptyLabel() {
-        emptyLabel.text = "최근 검색어가 없습니다"
-        emptyLabel.textColor = .secondaryLabel
-        emptyLabel.textAlignment = .center
-        emptyLabel.numberOfLines = 0
-        emptyLabel.font = .preferredFont(forTextStyle: .body)
-        emptyLabel.adjustsFontForContentSizeCategory = true
+    private func configureMessageLabel() {
+        messageLabel.textColor = .secondaryLabel
+        messageLabel.textAlignment = .center
+        messageLabel.numberOfLines = 0
+        messageLabel.font = .preferredFont(forTextStyle: .body)
+        messageLabel.adjustsFontForContentSizeCategory = true
     }
 
     private func render(_ state: SearchState) {
@@ -125,15 +161,31 @@ final class SearchViewController: UIViewController {
             searchController.searchBar.text = state.query
         }
 
-        var snapshot = NSDiffableDataSourceSnapshot<Section, String>()
+        var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         let recentQueries = state.visibleRecentQueries
         if !recentQueries.isEmpty {
             snapshot.appendSections([.recent])
-            snapshot.appendItems(recentQueries, toSection: .recent)
+            snapshot.appendItems(recentQueries.map(Item.recent), toSection: .recent)
+        }
+        if let results = state.visibleResults, results.nextPage > 1 {
+            let section = Section.results(totalCountText: results.totalCountText)
+            snapshot.appendSections([section])
+            snapshot.appendItems(results.items.map(Item.repo), toSection: section)
         }
         dataSource?.apply(snapshot, animatingDifferences: true)
 
-        collectionView.backgroundView = state.isShowingEmptyRecents ? emptyLabel : nil
+        messageLabel.text = message(for: state)
+        collectionView.backgroundView = messageLabel.text == nil ? nil : messageLabel
+    }
+
+    private func message(for state: SearchState) -> String? {
+        if state.isShowingEmptyRecents {
+            return "최근 검색어가 없습니다"
+        }
+        if let results = state.visibleResults, results.hasFailed, results.items.isEmpty {
+            return "검색하지 못했습니다"
+        }
+        return nil
     }
 }
 
@@ -155,8 +207,18 @@ extension SearchViewController: UISearchBarDelegate {
 extension SearchViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        guard let query = dataSource?.itemIdentifier(for: indexPath) else { return }
+        guard case .recent(let query) = dataSource?.itemIdentifier(for: indexPath) else { return }
         searchController.searchBar.resignFirstResponder()
         viewModel.selectRecent(query)
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView,
+        willDisplay cell: UICollectionViewCell,
+        forItemAt indexPath: IndexPath
+    ) {
+        guard case .repo = dataSource?.itemIdentifier(for: indexPath),
+              indexPath.item == collectionView.numberOfItems(inSection: indexPath.section) - 1 else { return }
+        viewModel.loadNextPage()
     }
 }
