@@ -13,8 +13,14 @@ nonisolated struct RecentSearches: Equatable, Sendable {
     private(set) var items: [RecentSearch] = []
 
     // 기록 순서가 최신순의 기준이다. 날짜로 다시 정렬하면 같은 시각이나 시계 변경 때 재시작 전후 순서가 달라진다.
+    // 저장된 값은 직접 수정되었거나 이전 형식일 수 있다. 중복이 남으면 목록 식별자가 겹쳐 화면 갱신이 실패하므로 앞쪽 항목만 남긴다.
     init(_ stored: [RecentSearch] = []) {
-        items = Array(stored.prefix(Self.limit))
+        var seen = Set<String>()
+        for item in stored {
+            guard items.count < Self.limit, let query = SearchQuery(item.query) else { continue }
+            guard seen.insert(query.text.lowercased()).inserted else { continue }
+            items.append(RecentSearch(query: query.text, searchedAt: item.searchedAt))
+        }
     }
 
     mutating func record(_ raw: String, at date: Date) {
