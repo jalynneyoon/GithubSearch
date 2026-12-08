@@ -14,8 +14,12 @@ final class RepoWebViewController: UIViewController {
     private let progressView = UIProgressView(progressViewStyle: .bar)
     private let failureView = UIView()
     private let failureLabel = UILabel()
-    private lazy var backItem = makeToolbarItem("chevron.backward", label: "뒤로") { $0.webView.goBack() }
-    private lazy var forwardItem = makeToolbarItem("chevron.forward", label: "앞으로") { $0.webView.goForward() }
+    private lazy var backItem = makeToolbarItem("chevron.backward", label: "뒤로") {
+        $0.moveInHistory { $0.goBack() }
+    }
+    private lazy var forwardItem = makeToolbarItem("chevron.forward", label: "앞으로") {
+        $0.moveInHistory { $0.goForward() }
+    }
     private lazy var reloadItem = makeToolbarItem("arrow.clockwise", label: "새로고침") { $0.reload() }
     private var observations: [NSKeyValueObservation] = []
     private var failedURL: URL?
@@ -100,6 +104,7 @@ final class RepoWebViewController: UIViewController {
         // 웹 전체를 덮어, 실패 전 페이지가 비쳐 보이거나 그 아래 링크가 눌리지 않게 한다.
         failureView.backgroundColor = .systemBackground
         failureView.isHidden = true
+        failureView.accessibilityViewIsModal = true
         failureView.translatesAutoresizingMaskIntoConstraints = false
         failureView.addSubview(stack)
         view.addSubview(failureView)
@@ -152,7 +157,9 @@ final class RepoWebViewController: UIViewController {
 
     private func updateProgress() {
         progressView.isHidden = !webView.isLoading
-        progressView.setProgress(Float(webView.estimatedProgress), animated: webView.isLoading)
+        let progress = Float(webView.estimatedProgress)
+        // 새로 불러올 때 막대가 끝에서 처음으로 거꾸로 줄어드는 애니메이션을 막는다.
+        progressView.setProgress(progress, animated: webView.isLoading && progress > progressView.progress)
     }
 
     private func updateToolbar() {
@@ -165,6 +172,12 @@ final class RepoWebViewController: UIViewController {
         failedURL = (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL
         failureLabel.text = message
         failureView.isHidden = false
+    }
+
+    // 같은 문서 안 이동(pushState로 쌓인 기록)은 탐색 시작 콜백이 오지 않아 실패 화면이 남는다.
+    private func moveInHistory(_ move: (WKWebView) -> Void) {
+        failureView.isHidden = true
+        move(webView)
     }
 
     // 첫 페이지가 실패하면 웹에 다시 불러올 주소가 없어 reload()가 아무 일도 하지 않는다.
