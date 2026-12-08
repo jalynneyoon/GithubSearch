@@ -18,9 +18,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let root = UIViewController()
-        root.view.backgroundColor = .systemBackground
-        root.title = "GitHub 검색"
+        let viewModel = SearchViewModel(storage: UserDefaultsRecentSearchStorage())
+        let root = SearchViewController(viewModel: viewModel)
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = UINavigationController(rootViewController: root)
