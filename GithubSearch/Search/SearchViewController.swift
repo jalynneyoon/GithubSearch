@@ -207,9 +207,16 @@ extension SearchViewController: UISearchBarDelegate {
 extension SearchViewController: UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        guard case .recent(let query) = dataSource?.itemIdentifier(for: indexPath) else { return }
-        searchController.searchBar.resignFirstResponder()
-        viewModel.selectRecent(query)
+        switch dataSource?.itemIdentifier(for: indexPath) {
+        case .recent(let query):
+            searchController.searchBar.resignFirstResponder()
+            viewModel.selectRecent(query)
+        case .repo(let repo):
+            let webViewController = RepoWebViewController(url: repo.htmlURL, title: repo.name)
+            navigationController?.pushViewController(webViewController, animated: true)
+        case nil:
+            break
+        }
     }
 
     func collectionView(
