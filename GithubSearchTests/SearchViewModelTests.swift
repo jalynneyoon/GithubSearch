@@ -47,7 +47,7 @@ private actor FakeSearchClient: SearchRepositoriesClient {
             }
         }
         if query == "fail" {
-            throw NetworkError.badStatus(500)
+            throw URLError(.notConnectedToInternet)
         }
         return makePage([page], total: 100)
     }
@@ -107,7 +107,7 @@ struct SearchViewModelTests {
 
         #expect(await client.cancelled == ["slow"])
         #expect(viewModel.state.results?.query == "fast")
-        #expect(viewModel.state.results?.hasFailed == false)
+        #expect(viewModel.state.results?.failure == nil)
     }
 
     @Test func clearingQueryCancelsRequestWithoutFailure() async {
@@ -123,13 +123,25 @@ struct SearchViewModelTests {
         #expect(viewModel.state.results == nil)
     }
 
-    @Test func failureMarksResultsFailed() async {
+    @Test func failureMarksResultsFailedWithKind() async {
         let viewModel = SearchViewModel(storage: InMemoryRecentSearchStorage(), client: FakeSearchClient())
 
         viewModel.submit("fail")
         await viewModel.fetchTask?.value
 
-        #expect(viewModel.state.results?.hasFailed == true)
+        #expect(viewModel.state.results?.paging == .failed(.offline))
+    }
+
+    @Test func retryRequestsFailedPageAgain() async {
+        let client = FakeSearchClient()
+        let viewModel = SearchViewModel(storage: InMemoryRecentSearchStorage(), client: client)
+        viewModel.submit("fail")
+        await viewModel.fetchTask?.value
+
+        viewModel.retry()
+        await viewModel.fetchTask?.value
+
+        #expect(await client.requests == ["fail#1", "fail#1"])
     }
 
     @Test func deletingAllPersistsEmptyList() {
