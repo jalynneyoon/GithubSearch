@@ -7,6 +7,12 @@
 > 프롬프트: Plan #3
 
 - AI 제안: 5줄 플랜([docs/plans/03-recent-searches.md](../plans/03-recent-searches.md))과 결정할 것 4가지. 상태 관리는 단순한 ViewModel을 권장했다.
+
+> 프롬프트: A. 검색 실행 순간에 저장하도록 하고
+> B. 테스트가 용이하도록 Reducer + Command 구조로 진행
+> C. 같은 화면에서 전환되도록
+> D. 삭제버튼 노출되도록 작업해
+
 - 결정:
   - 기록 시점: 검색을 실행한 순간 → 채택
   - 상태 관리: ViewModel 권장 → **기각**. 테스트가 쉽도록 Reducer + Command 구조로 진행

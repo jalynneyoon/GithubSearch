@@ -29,7 +29,11 @@
 
 ## 수정 요청
 
-> 프롬프트: Endpoint 주석과 달라 `queryItems`를 쓰고 `+`만 `%2B`로 바꾸기 / 디코딩이 메인 스레드에서 돌아 `@concurrent`를 붙여 / `animatingDifferences: false`로 최근 검색어 삭제 애니메이션이 사라짐 → `true`로 되돌려
+> 프롬프트: 몇 가지 수정하자
+>
+> 1. `SearchRepositoriesEndpoint` 주석과 달라 `queryItems`를 쓰고 `+`만 `%2B`로 바꾸기. 문서 `docs/prompts/04`의 같은 설명도 고치기
+> 2. `SearchRepositoriesClient` JSON 디코딩이 메인 스레드에서 돌아 `@concurrent`를 붙여
+> 3. `SearchViewController` `animatingDifferences: false`로 바뀌어 최근 검색어(#3) 삭제 애니메이션이 사라짐 → 3번을 고친 뒤 `true`로 되돌려
 
 - 결정: 세 가지 모두 사용자 지적대로 고쳤다.
   - 디코딩은 `@concurrent` 함수로 분리했다. 프로토콜 요구사항은 그대로 둔다.
