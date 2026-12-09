@@ -17,6 +17,7 @@ final class SearchViewController: UIViewController {
         case recent(String)
         case repo(GitHubRepo)
         case pageFailure(SearchFailure)
+        case pageLoading
     }
 
     private let viewModel: SearchViewModel
@@ -119,6 +120,9 @@ final class SearchViewController: UIViewController {
             cell.contentConfiguration = Self.pageFailureContent(for: failure)
             cell.accessibilityTraits = failure.isRetryable ? .button : .staticText
         }
+        let loadingRegistration = UICollectionView.CellRegistration<PageLoadingCell, Void> { cell, _, _ in
+            cell.startAnimating()
+        }
         return UICollectionViewDiffableDataSource<Section, Item>(
             collectionView: collectionView
         ) { collectionView, indexPath, item in
@@ -129,6 +133,8 @@ final class SearchViewController: UIViewController {
                 collectionView.dequeueConfiguredReusableCell(using: repoRegistration, for: indexPath, item: repo)
             case .pageFailure(let failure):
                 collectionView.dequeueConfiguredReusableCell(using: failureRegistration, for: indexPath, item: failure)
+            case .pageLoading:
+                collectionView.dequeueConfiguredReusableCell(using: loadingRegistration, for: indexPath, item: ())
             }
         }
     }
@@ -200,6 +206,8 @@ final class SearchViewController: UIViewController {
             snapshot.appendItems(results.items.map(Item.repo), toSection: .results)
             if let failure = results.failure {
                 snapshot.appendItems([.pageFailure(failure)], toSection: .results)
+            } else if results.isLoadingNextPage {
+                snapshot.appendItems([.pageLoading], toSection: .results)
             }
         }
         dataSource?.apply(snapshot, animatingDifferences: true)
@@ -257,16 +265,20 @@ extension SearchViewController: UICollectionViewDelegate {
             navigationController?.pushViewController(webViewController, animated: true)
         case .pageFailure:
             viewModel.retry()
-        case nil:
+        case .pageLoading, nil:
             break
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, shouldHighlightItemAt indexPath: IndexPath) -> Bool {
-        if case .pageFailure(let failure) = dataSource?.itemIdentifier(for: indexPath) {
-            return failure.isRetryable
+        switch dataSource?.itemIdentifier(for: indexPath) {
+        case .pageFailure(let failure):
+            failure.isRetryable
+        case .pageLoading:
+            false
+        default:
+            true
         }
-        return true
     }
 
     func collectionView(
@@ -275,7 +287,12 @@ extension SearchViewController: UICollectionViewDelegate {
         forItemAt indexPath: IndexPath
     ) {
         guard case .repo = dataSource?.itemIdentifier(for: indexPath),
-              indexPath.item == collectionView.numberOfItems(inSection: indexPath.section) - 1 else { return }
-        viewModel.loadNextPage()
+              let results = viewModel.state.visibleResults,
+              results.shouldLoadNextPage(afterDisplaying: indexPath.item) else { return }
+        // willDisplay는 컬렉션 뷰가 보이는 셀을 갱신하는 도중에 불린다.
+        // 여기서 바로 요청하면 로딩 행을 붙이는 스냅샷 적용이 그 갱신과 겹쳐 UIKit이 경고한다.
+        Task { [weak self] in
+            self?.viewModel.loadNextPage()
+        }
     }
 }
