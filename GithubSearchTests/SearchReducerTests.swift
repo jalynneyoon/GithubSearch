@@ -103,11 +103,68 @@ struct SearchReducerTests {
         #expect(typing.isShowingEmptyRecents == false)
     }
 
-    @Test func visibleRecentQueriesAreHiddenWhileTyping() {
+    @Test func visibleRecentsAreHiddenWhileTyping() {
         var state = state(recent: ["rust", "swift"])
-        #expect(state.visibleRecentQueries == ["rust", "swift"])
+        #expect(state.visibleRecents.map(\.query) == ["rust", "swift"])
 
         _ = SearchReducer.reduce(&state, .queryChanged("sw"))
-        #expect(state.visibleRecentQueries.isEmpty)
+        #expect(state.visibleRecents.isEmpty)
+    }
+
+    // MARK: - 자동완성
+
+    private func searchedKotlin(recent queries: [String]) -> SearchState {
+        var state = state(recent: queries)
+        _ = SearchReducer.reduce(&state, .submit("kotlin", searchedAt: date(100)))
+        _ = SearchReducer.reduce(&state, .searchResponse(requestID: state.requestID, makePage([1], total: 1)))
+        return state
+    }
+
+    @Test func showsSuggestionsWhileTypingWithoutResults() {
+        var state = state(recent: ["swift ui", "kotlin", "swiftlint"])
+
+        _ = SearchReducer.reduce(&state, .queryChanged("SWI"))
+
+        #expect(state.visibleSuggestions.map(\.query) == ["swift ui", "swiftlint"])
+        #expect(state.visibleResults == nil)
+    }
+
+    @Test(arguments: ["kotlin", "  Kotlin ", "KOTLIN"])
+    func hidesSuggestionsForSearchedQuery(_ query: String) {
+        var state = searchedKotlin(recent: ["kotlin ui"])
+
+        _ = SearchReducer.reduce(&state, .queryChanged(query))
+
+        #expect(state.visibleSuggestions.isEmpty)
+        #expect(state.visibleResults?.items.map(\.id) == [1])
+    }
+
+    @Test func showsSuggestionsOverPreviousResultsWhileEditing() {
+        var state = searchedKotlin(recent: ["swift", "swiftlint"])
+
+        let commands = SearchReducer.reduce(&state, .queryChanged("swi"))
+
+        #expect(commands.isEmpty)
+        #expect(state.visibleSuggestions.map(\.query) == ["swift", "swiftlint"])
+        #expect(state.visibleResults?.items.map(\.id) == [1])
+    }
+
+    @Test func showsPreviousResultsWhenNoSuggestionMatches() {
+        var state = searchedKotlin(recent: ["swift"])
+
+        _ = SearchReducer.reduce(&state, .queryChanged("rust"))
+
+        #expect(state.visibleSuggestions.isEmpty)
+        #expect(state.visibleResults?.items.map(\.id) == [1])
+    }
+
+    @Test(arguments: ["", "   "])
+    func showsRecentsInsteadOfSuggestionsWhenQueryIsBlank(_ query: String) {
+        var state = searchedKotlin(recent: ["swift"])
+
+        _ = SearchReducer.reduce(&state, .queryChanged(query))
+
+        #expect(state.visibleSuggestions.isEmpty)
+        #expect(state.visibleRecents.map(\.query) == ["kotlin", "swift"])
     }
 }

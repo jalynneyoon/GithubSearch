@@ -23,6 +23,10 @@ nonisolated struct RecentSearches: Equatable, Sendable {
         }
     }
 
+    func suggestions(for query: SearchQuery) -> [RecentSearch] {
+        items.filter { $0.matchRange(of: query) != nil }
+    }
+
     mutating func record(_ raw: String, at date: Date) {
         guard let query = SearchQuery(raw) else { return }
         items.removeAll { query.isSame(as: $0.query) }

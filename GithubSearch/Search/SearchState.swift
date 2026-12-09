@@ -18,8 +18,15 @@ nonisolated struct SearchState: Equatable, Sendable {
         SearchQuery(query) == nil
     }
 
-    var visibleRecentQueries: [String] {
-        isShowingRecentSearches ? recentSearches.items.map(\.query) : []
+    var visibleRecents: [RecentSearch] {
+        isShowingRecentSearches ? recentSearches.items : []
+    }
+
+    // 결과를 받은 검색어와 입력이 같으면 검색을 마친 상태로 보고, 다를 때만 새로 입력 중인 것으로 본다.
+    var visibleSuggestions: [RecentSearch] {
+        guard let query = SearchQuery(query) else { return [] }
+        if let results, query.isSame(as: results.query) { return [] }
+        return recentSearches.suggestions(for: query)
     }
 
     var isShowingEmptyRecents: Bool {
