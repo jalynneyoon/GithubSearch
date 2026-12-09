@@ -25,6 +25,7 @@ final class SearchViewController: UIViewController {
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>?
     private let statusView = StatusView()
+    private let suggestionListView = SuggestionListView()
 
     init(viewModel: SearchViewModel, imageLoader: ImageLoader) {
         self.viewModel = viewModel
@@ -43,6 +44,7 @@ final class SearchViewController: UIViewController {
         view.backgroundColor = .systemBackground
         configureSearchController()
         configureCollectionView()
+        configureSuggestionListView()
 
         viewModel.onStateChange = { [weak self] state in
             self?.render(state)
@@ -83,17 +85,31 @@ final class SearchViewController: UIViewController {
         self.dataSource = dataSource
     }
 
+    private func configureSuggestionListView() {
+        suggestionListView.translatesAutoresizingMaskIntoConstraints = false
+        suggestionListView.onSelect = { [weak self] query in
+            self?.searchController.searchBar.resignFirstResponder()
+            self?.viewModel.selectRecent(query)
+        }
+        suggestionListView.onDelete = { [weak self] query in
+            self?.viewModel.deleteRecent(query)
+        }
+        view.addSubview(suggestionListView)
+        NSLayoutConstraint.activate([
+            suggestionListView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            suggestionListView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            suggestionListView.topAnchor.constraint(equalTo: view.topAnchor),
+            suggestionListView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+    }
+
     private func makeDataSource() -> UICollectionViewDiffableDataSource<Section, Item> {
         typealias RecentRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String>
         let recentRegistration = RecentRegistration { [weak self] cell, _, query in
-            var content = cell.defaultContentConfiguration()
-            content.text = query
-            content.image = UIImage(systemName: "clock.arrow.circlepath")
-            content.imageProperties.tintColor = .secondaryLabel
-            cell.contentConfiguration = content
-            cell.accessories = [.customView(configuration: Self.deleteAccessory(for: query) {
+            guard let search = self?.viewModel.state.visibleRecents.first(where: { $0.query == query }) else { return }
+            RecentSearchCellContent.configure(cell, with: search, highlighting: nil) {
                 self?.viewModel.deleteRecent(query)
-            })]
+            }
         }
         let repoRegistration = UICollectionView.CellRegistration<RepoCell, GitHubRepo> { [imageLoader] cell, _, repo in
             cell.configure(with: repo, imageLoader: imageLoader)
@@ -138,19 +154,6 @@ final class SearchViewController: UIViewController {
         }
     }
 
-    private static func deleteAccessory(
-        for query: String,
-        onDelete: @escaping () -> Void
-    ) -> UICellAccessory.CustomViewConfiguration {
-        let button = UIButton(type: .system)
-        button.setImage(UIImage(systemName: "xmark"), for: .normal)
-        button.tintColor = .secondaryLabel
-        button.accessibilityLabel = "\(query) 삭제"
-        button.addAction(UIAction { _ in onDelete() }, for: .touchUpInside)
-        button.frame = CGRect(x: 0, y: 0, width: 44, height: 44)
-        return .init(customView: button, placement: .trailing(), reservedLayoutWidth: .custom(44))
-    }
-
     private static func pageFailureContent(for failure: SearchFailure) -> UIListContentConfiguration {
         var content = UIListContentConfiguration.cell()
         content.text = failure.message()
@@ -187,10 +190,10 @@ final class SearchViewController: UIViewController {
         }
 
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        let recentQueries = state.visibleRecentQueries
-        if !recentQueries.isEmpty {
+        let recentItems = state.visibleRecents.map { Item.recent($0.query) }
+        if !recentItems.isEmpty {
             snapshot.appendSections([.recent])
-            snapshot.appendItems(recentQueries.map(Item.recent), toSection: .recent)
+            snapshot.appendItems(recentItems, toSection: .recent)
         }
         if let results = state.visibleResults, results.nextPage > 1, !results.hasNoResults {
             snapshot.appendSections([.results])
@@ -202,6 +205,7 @@ final class SearchViewController: UIViewController {
         dataSource?.apply(snapshot, animatingDifferences: true)
         updateVisibleResultsHeader()
         renderStatus(state)
+        suggestionListView.apply(state.visibleSuggestions, query: SearchQuery(state.query))
     }
 
     private func renderStatus(_ state: SearchState) {

@@ -16,7 +16,16 @@
 
 - 결정 G 추가: 웹 화면의 실패 화면을 공용 `StatusView`로 떼어 검색 화면도 쓴다. 웹 화면 코드도 바뀌므로 #5 동작을 다시 확인한다.
 
-> 프롬프트: 바꿀 파일 표에 #4 리뷰 지적을 하나 넣어줘 … 화면 흐름 3에서 모든 실패에 "다시 시도"를 붙이고 있는데 422(invalidQuery)는 … URLError 확장으로 합치는 오프라인 코드에 cannotFindHost, cannotConnectToHost, dnsLookupFailed도 넣어줘 …
+> 프롬프트: 바꿀 파일 표에 #4 리뷰 지적을 하나 넣어줘
+> SearchViewController.swift:14에서 Section.results가 totalCountText를 품고 있어서, 총 개수가 바뀔 때마다 섹션 전체가 다시 그려진다. 결정 C의 상태 행도 같은 섹션이라 함께 다시 그려진다
+> 섹션은 .results 하나로 고정하고, 보이는 헤더만 갱신하는 방식으로 플랜에 반영해
+>
+> 화면 흐름 3에서 모든 실패에 "다시 시도"를 붙이고 있는데 422(invalidQuery)는 같은 검색어로 다시 보내도 똑같이 실패한다.
+> SearchFailure에 isRetryable을 두고, 422는 버튼 없이 검색어를 고치라는 문구만 보여주게 플랜을 고쳐
+>
+> URLError 확장으로 합치는 오프라인 코드에 cannotFindHost, cannotConnectToHost, dnsLookupFailed도 넣어줘.
+> timedOut을 오프라인과 따로 둘지 선택지와 권장안을 결정 항목으로 올려
+> WebLoadFailureTests 기대값이 바뀌는 것도 테스트할 것에 적어줘.
 
 - `Section.results(totalCountText:)`는 총 개수가 바뀔 때마다 섹션 전체를 다시 그린다. 섹션을 `.results` 하나로 고정하고 보이는 헤더만 갱신한다.
 - `SearchFailure.isRetryable`을 두고, 422는 버튼 없이 검색어를 바꾸라는 문구만 보인다.

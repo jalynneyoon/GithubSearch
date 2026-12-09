@@ -105,4 +105,74 @@ struct RecentSearchesTests {
             RecentSearch(query: "kotlin ui", searchedAt: date(0))
         ])
     }
+
+    // MARK: - 자동완성
+
+    private func searches(_ queries: [String]) -> RecentSearches {
+        var searches = RecentSearches()
+        for (index, query) in queries.reversed().enumerated() {
+            searches.record(query, at: date(TimeInterval(index)))
+        }
+        return searches
+    }
+
+    private func suggestionQueries(_ searches: RecentSearches, for raw: String) throws -> [String] {
+        searches.suggestions(for: try #require(SearchQuery(raw))).map(\.query)
+    }
+
+    @Test func suggestionsIgnoreCase() throws {
+        let searches = searches(["SwiftLint", "kotlin", "swiftui"])
+
+        #expect(try suggestionQueries(searches, for: "Swift") == ["SwiftLint", "swiftui"])
+    }
+
+    @Test func suggestionsMatchSubstring() throws {
+        let searches = searches(["swiftui", "uikit", "kotlin"])
+
+        #expect(try suggestionQueries(searches, for: "ui") == ["swiftui", "uikit"])
+    }
+
+    @Test func suggestionsKeepNewestFirst() throws {
+        var searches = RecentSearches()
+        searches.record("swift a", at: date(1))
+        searches.record("kotlin", at: date(2))
+        searches.record("swift b", at: date(3))
+        searches.record("swift a", at: date(4))
+
+        #expect(try suggestionQueries(searches, for: "swift") == ["swift a", "swift b"])
+    }
+
+    @Test func suggestionsNormalizeWhitespace() throws {
+        let searches = searches(["swift ui", "swiftui"])
+
+        #expect(try suggestionQueries(searches, for: "  swift   ui ") == ["swift ui"])
+    }
+
+    @Test func suggestionsAreEmptyWithoutMatch() throws {
+        let searches = searches(["swift", "kotlin"])
+
+        #expect(try suggestionQueries(searches, for: "rust").isEmpty)
+    }
+
+    @Test func matchRangePointsToOriginalText() throws {
+        let search = RecentSearch(query: "AwesomeSwiftUI", searchedAt: date(0))
+
+        let query = try #require(SearchQuery("swift"))
+        let range = try #require(search.matchRange(of: query))
+
+        #expect(search.query[range] == "Swift")
+    }
+
+    @Test(arguments: [
+        // 2026-12-09 14:59:59 UTC = 서울 23:59:59
+        (1_796_828_399.0, "26. 12. 9."),
+        // 2026-12-09 15:00:00 UTC = 서울 다음 날 00:00
+        (1_796_828_400.0, "26. 12. 10.")
+    ])
+    func searchedAtTextUsesShortDate(seconds: TimeInterval, expected: String) throws {
+        let search = RecentSearch(query: "swift", searchedAt: date(seconds))
+        let seoul = try #require(TimeZone(identifier: "Asia/Seoul"))
+
+        #expect(search.searchedAtText(timeZone: seoul) == expected)
+    }
 }
