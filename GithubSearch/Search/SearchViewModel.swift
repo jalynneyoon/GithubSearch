@@ -20,16 +20,20 @@ final class SearchViewModel {
     private let storage: any RecentSearchStorage
     private let client: any SearchRepositoriesClient
     private let now: () -> Date
+    private let debounce: Duration
     private(set) var fetchTask: Task<Void, Never>?
+    private(set) var autoSearchTask: Task<Void, Never>?
 
     init(
         storage: any RecentSearchStorage,
         client: any SearchRepositoriesClient,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        debounce: Duration = .milliseconds(500)
     ) {
         self.storage = storage
         self.client = client
         self.now = now
+        self.debounce = debounce
         state = SearchState(recentSearches: RecentSearches(storage.load()))
     }
 
@@ -75,6 +79,24 @@ final class SearchViewModel {
         case .cancelFetch:
             fetchTask?.cancel()
             fetchTask = nil
+        case .scheduleAutoSearch(let query):
+            scheduleAutoSearch(query)
+        case .cancelAutoSearch:
+            autoSearchTask?.cancel()
+            autoSearchTask = nil
+        }
+    }
+
+    private func scheduleAutoSearch(_ query: String) {
+        autoSearchTask?.cancel()
+        autoSearchTask = Task { [weak self, debounce] in
+            do {
+                try await Task.sleep(for: debounce)
+            } catch {
+                return
+            }
+            guard let self else { return }
+            dispatch(.autoSearch(query, requestedAt: now()))
         }
     }
 

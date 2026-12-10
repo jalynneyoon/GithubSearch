@@ -214,4 +214,54 @@ struct SearchViewModelTests {
 
         #expect(relaunched.state.recentSearches.items.map(\.query) == ["kotlin", "swift"])
     }
+
+    // MARK: - 디바운스 자동 검색
+
+    private func debouncing(_ storage: InMemoryRecentSearchStorage, _ client: FakeSearchClient) -> SearchViewModel {
+        SearchViewModel(storage: storage, client: client, now: { fixedDate }, debounce: .milliseconds(30))
+    }
+
+    @Test func typingQuicklySearchesOnlyLastQuery() async {
+        let storage = InMemoryRecentSearchStorage()
+        let client = FakeSearchClient()
+        let viewModel = debouncing(storage, client)
+
+        viewModel.queryChanged("s")
+        viewModel.queryChanged("sw")
+        viewModel.queryChanged("swi")
+        await viewModel.autoSearchTask?.value
+        await viewModel.fetchTask?.value
+
+        #expect(await client.requests == ["swi#1"])
+        #expect(viewModel.state.results?.query == "swi")
+        #expect(storage.items.isEmpty)
+    }
+
+    @Test func clearingWhileWaitingSendsNothing() async {
+        let client = FakeSearchClient()
+        let viewModel = debouncing(InMemoryRecentSearchStorage(), client)
+        viewModel.queryChanged("swi")
+        let waiting = viewModel.autoSearchTask
+
+        viewModel.queryChanged("")
+        await waiting?.value
+
+        #expect(await client.requests.isEmpty)
+        #expect(viewModel.state.isShowingRecentSearches)
+    }
+
+    @Test func submitWhileWaitingSearchesOnce() async {
+        let storage = InMemoryRecentSearchStorage()
+        let client = FakeSearchClient()
+        let viewModel = debouncing(storage, client)
+        viewModel.queryChanged("swift")
+        let waiting = viewModel.autoSearchTask
+
+        viewModel.submit("swift")
+        await waiting?.value
+        await viewModel.fetchTask?.value
+
+        #expect(await client.requests == ["swift#1"])
+        #expect(storage.items == [RecentSearch(query: "swift", searchedAt: fixedDate)])
+    }
 }

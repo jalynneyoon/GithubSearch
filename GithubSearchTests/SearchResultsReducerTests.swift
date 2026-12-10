@@ -223,7 +223,7 @@ struct SearchResultsReducerTests {
 
         let commands = SearchReducer.reduce(&state, .queryChanged(""))
 
-        #expect(commands == [.cancelFetch])
+        #expect(commands == [.cancelAutoSearch, .cancelFetch])
         #expect(state.results == nil)
         #expect(state.isShowingRecentSearches)
     }
@@ -233,7 +233,7 @@ struct SearchResultsReducerTests {
 
         let commands = SearchReducer.reduce(&state, .queryChanged("kot"))
 
-        #expect(commands.isEmpty)
+        #expect(commands == [.scheduleAutoSearch("kot")])
         #expect(state.visibleResults?.items.map(\.id) == [1])
     }
 

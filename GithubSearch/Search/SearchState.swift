@@ -13,6 +13,8 @@ nonisolated struct SearchState: Equatable, Sendable {
     var results: SearchResults?
     // 응답이 늦게 와도 지금 기다리는 요청인지 가려내기 위한 번호
     var requestID = 0
+    // 검색어를 지우면 결과와 실패도 지워지므로, 자동 검색을 멈출 시각은 결과 밖에 따로 둔다.
+    var autoSearchPausedUntil: Date?
 
     var isShowingRecentSearches: Bool {
         SearchQuery(query) == nil
@@ -40,6 +42,8 @@ nonisolated struct SearchState: Equatable, Sendable {
 
 nonisolated enum SearchAction: Equatable, Sendable {
     case queryChanged(String)
+    /// 입력을 멈추고 디바운스 시간이 지났다
+    case autoSearch(String, requestedAt: Date)
     case submit(String, searchedAt: Date)
     case selectRecent(String, searchedAt: Date)
     case deleteRecent(String)
@@ -54,4 +58,6 @@ nonisolated enum SearchCommand: Equatable, Sendable {
     case saveRecents([RecentSearch])
     case fetch(query: String, page: Int, requestID: Int)
     case cancelFetch
+    case scheduleAutoSearch(String)
+    case cancelAutoSearch
 }
