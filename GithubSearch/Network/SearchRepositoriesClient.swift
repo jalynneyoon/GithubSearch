@@ -13,13 +13,15 @@ nonisolated protocol SearchRepositoriesClient: Sendable {
 
 nonisolated enum SearchRepositoriesClientError: Error, Equatable, Sendable {
     case decoding
-    /// resetAt: 다시 요청할 수 있는 시각. 응답에 없으면 nil
+    /// resetAt: 다시 요청할 수 있는 시각. 응답에 시각이 없으면 1분 뒤
     case rateLimited(resetAt: Date?)
     /// 검색어를 처리할 수 없다(422). 같은 검색어로 다시 보내도 똑같이 실패한다
     case invalidQuery
 }
 
 nonisolated struct GitHubSearchRepositoriesClient: SearchRepositoriesClient {
+    static let searchLimitWindow: TimeInterval = 60
+
     private let http: any HTTPClient
     private let now: @Sendable () -> Date
 
@@ -51,8 +53,11 @@ nonisolated struct GitHubSearchRepositoriesClient: SearchRepositoriesClient {
         if let retryAfter {
             return .rateLimited(resetAt: now().addingTimeInterval(retryAfter))
         }
-        let reset = headers["x-ratelimit-reset"].flatMap(TimeInterval.init)
-        return .rateLimited(resetAt: reset.map(Date.init(timeIntervalSince1970:)))
+        if let reset = headers["x-ratelimit-reset"].flatMap(TimeInterval.init) {
+            return .rateLimited(resetAt: Date(timeIntervalSince1970: reset))
+        }
+        // 검색 한도는 1분 단위로 채워진다. 시각을 모른다고 멈춤을 풀지 않으면 자동 검색이 끝까지 멈춘다.
+        return .rateLimited(resetAt: now().addingTimeInterval(Self.searchLimitWindow))
     }
 
     // 호출자가 MainActor라 nonisolated async도 메인에서 돈다. 디코딩은 백그라운드로 보낸다.

@@ -75,22 +75,24 @@ struct GitHubSearchRepositoriesClientTests {
         }
     }
 
-    @Test func rateLimitWithoutTimeHasNoResetDate() async {
+    @Test func rateLimitWithoutResetWaitsOneMinute() async {
         let client = GitHubSearchRepositoriesClient(
-            http: StubHTTPClient(result: .failure(.badStatus(403, headers: ["x-ratelimit-remaining": "0"])))
+            http: StubHTTPClient(result: .failure(.badStatus(403, headers: ["x-ratelimit-remaining": "0"]))),
+            now: { Date(timeIntervalSince1970: 100) }
         )
 
-        await #expect(throws: SearchRepositoriesClientError.rateLimited(resetAt: nil)) {
+        await #expect(throws: SearchRepositoriesClientError.rateLimited(resetAt: Date(timeIntervalSince1970: 160))) {
             try await client.search(query: "swift", page: 1)
         }
     }
 
-    @Test func tooManyRequestsWithoutHeadersIsRateLimit() async {
+    @Test func tooManyRequestsWithoutHeadersWaitsOneMinute() async {
         let client = GitHubSearchRepositoriesClient(
-            http: StubHTTPClient(result: .failure(.badStatus(429, headers: [:])))
+            http: StubHTTPClient(result: .failure(.badStatus(429, headers: [:]))),
+            now: { Date(timeIntervalSince1970: 100) }
         )
 
-        await #expect(throws: SearchRepositoriesClientError.rateLimited(resetAt: nil)) {
+        await #expect(throws: SearchRepositoriesClientError.rateLimited(resetAt: Date(timeIntervalSince1970: 160))) {
             try await client.search(query: "swift", page: 1)
         }
     }
