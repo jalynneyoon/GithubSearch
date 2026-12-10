@@ -20,6 +20,12 @@ final class RepoCell: UICollectionViewListCell {
 
     func configure(with repo: GitHubRepo, imageLoader: ImageLoader) {
         imageTask?.cancel()
+        imageTask = nil
+        // 캐시에 있는 아바타를 Task로 꺼내면 한 번 기본 아이콘으로 그려진 뒤 바뀌어 깜빡인다.
+        if let cached = imageLoader.cachedImage(for: repo.avatarURL) {
+            contentConfiguration = Self.content(for: repo, image: cached)
+            return
+        }
         contentConfiguration = Self.content(for: repo, image: nil)
 
         imageTask = Task { [weak self] in

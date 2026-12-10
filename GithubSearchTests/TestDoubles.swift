@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import UIKit
 @testable import GithubSearch
 
 func makeRepo(_ id: Int) -> GitHubRepo {
@@ -25,4 +26,11 @@ func makePage(_ ids: [Int], total: Int, received: Int? = nil) -> SearchPage {
         items: ids.map(makeRepo),
         receivedCount: received ?? ids.count
     )
+}
+
+func makeImageData() -> Data {
+    UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData { context in
+        UIColor.red.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+    }
 }

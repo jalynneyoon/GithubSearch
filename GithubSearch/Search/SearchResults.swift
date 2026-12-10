@@ -10,6 +10,8 @@ import Foundation
 nonisolated struct SearchResults: Equatable, Sendable {
     // 검색 API는 검색어마다 앞쪽 1,000개까지만 돌려준다. 그 뒤 페이지는 422로 실패한다.
     static let reachableLimit = 1_000
+    // 한 페이지(30개)의 절반. 한 화면에 12개 안팎이 보여 응답을 기다리는 동안 한 화면 남짓 더 내릴 수 있다.
+    static let prefetchDistance = 15
 
     nonisolated enum Paging: Equatable, Sendable {
         case ready
@@ -31,6 +33,15 @@ nonisolated struct SearchResults: Equatable, Sendable {
 
     var canLoadNextPage: Bool {
         paging == .ready && nextPage > 1
+    }
+
+    func shouldLoadNextPage(afterDisplaying index: Int) -> Bool {
+        canLoadNextPage && index >= items.count - Self.prefetchDistance
+    }
+
+    /// 첫 페이지 로딩은 목록 대신 전체 화면으로 보여 주므로 제외한다
+    var isLoadingNextPage: Bool {
+        paging == .loading && nextPage > 1
     }
 
     /// 첫 페이지를 받았고 결과가 하나도 없다

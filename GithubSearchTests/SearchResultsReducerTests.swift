@@ -236,4 +236,46 @@ struct SearchResultsReducerTests {
         #expect(commands.isEmpty)
         #expect(state.visibleResults?.items.map(\.id) == [1])
     }
+
+    @Test func prefetchStartsFifteenItemsBeforeEnd() throws {
+        let results = try #require(loadedFirstPage(total: 100).results)
+
+        #expect(results.shouldLoadNextPage(afterDisplaying: 14) == false)
+        #expect(results.shouldLoadNextPage(afterDisplaying: 15))
+        #expect(results.shouldLoadNextPage(afterDisplaying: 29))
+    }
+
+    @Test func prefetchIgnoredWhileLoadingFailedOrFinished() throws {
+        var loading = loadedFirstPage(total: 100)
+        _ = SearchReducer.reduce(&loading, .loadNextPage)
+        var failed = loading
+        _ = SearchReducer.reduce(&failed, .searchFailed(requestID: failed.requestID, .rateLimited(resetAt: nil)))
+        let finished = loadedFirstPage(total: 30)
+
+        for state in [loading, failed, finished] {
+            let results = try #require(state.results)
+            #expect(results.shouldLoadNextPage(afterDisplaying: 29) == false)
+        }
+    }
+
+    @Test func shortPageRequestsFromFirstItem() throws {
+        let results = try #require(loadedFirstPage(total: 100, ids: Array(1...10)).results)
+
+        #expect(results.shouldLoadNextPage(afterDisplaying: 0))
+    }
+
+    @Test func isLoadingNextPageOnlyForFollowingPages() {
+        var nextPage = loadedFirstPage(total: 100)
+        _ = SearchReducer.reduce(&nextPage, .loadNextPage)
+        var failed = nextPage
+        _ = SearchReducer.reduce(&failed, .searchFailed(requestID: failed.requestID, .other))
+        var received = nextPage
+        let secondPage = makePage(Array(31...60), total: 100)
+        _ = SearchReducer.reduce(&received, .searchResponse(requestID: received.requestID, secondPage))
+
+        #expect(searched().results?.isLoadingNextPage == false)
+        #expect(nextPage.results?.isLoadingNextPage == true)
+        #expect(failed.results?.isLoadingNextPage == false)
+        #expect(received.results?.isLoadingNextPage == false)
+    }
 }
