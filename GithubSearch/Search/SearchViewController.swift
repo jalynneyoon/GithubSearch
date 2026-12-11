@@ -6,6 +6,7 @@
 //
 
 import UIKit
+import WebKit
 
 final class SearchViewController: UIViewController {
     private nonisolated enum Section: Hashable {
@@ -27,6 +28,7 @@ final class SearchViewController: UIViewController {
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>?
     private let statusView = StatusView()
     private let suggestionListView = SuggestionListView()
+    private var didWarmUpWebView = false
 
     init(viewModel: SearchViewModel, imageLoader: ImageLoader) {
         self.viewModel = viewModel
@@ -211,9 +213,22 @@ final class SearchViewController: UIViewController {
             }
         }
         dataSource?.apply(snapshot, animatingDifferences: true)
+        warmUpWebViewOnce(after: state)
         updateVisibleResultsHeader()
         renderStatus(state)
         suggestionListView.apply(state.visibleSuggestions, query: SearchQuery(state.query))
+    }
+
+    // 앱에서 처음 만드는 WKWebView는 WebKit을 띄우느라 첫 상세 진입을 멈추게 한다.
+    // 첫 결과가 그려진 다음 차례에 하나 만들어 바로 버린다. 첫 진입까지 붙잡아 두는 방식은 첫 진입 멈춤이 오히려 더 컸다(#21 측정).
+    private func warmUpWebViewOnce(after state: SearchState) {
+        guard !didWarmUpWebView, let results = state.visibleResults, results.nextPage > 1, !results.hasNoResults else {
+            return
+        }
+        didWarmUpWebView = true
+        DispatchQueue.main.async {
+            _ = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        }
     }
 
     private func renderStatus(_ state: SearchState) {
