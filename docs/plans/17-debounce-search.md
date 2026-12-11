@@ -22,8 +22,8 @@
 | | `SearchState.swift` | 자동 검색을 멈출 시각(`autoSearchPausedUntil`). 리뷰 반영: 처음엔 `SearchResults.isRateLimited(at:)`로 두었으나, 검색어를 지우면 결과와 함께 사라져 멈춤이 풀렸다 |
 | `GithubSearchTests/` | `SearchReducerTests.swift` | 예약·취소·자동 검색 조건 |
 | | `SearchViewModelTests.swift` | 연속 입력 중 요청 없음, 멈추면 한 번 요청, 비우면 취소 |
-| `TODO.md` | | 7행(#8) 완료, 디바운스 행 추가 후 진행, 제출 행 번호 9로 |
-| `README.md` | | 해당 없음(제출 때 정리) |
+| `TODO.md` | | 7행(#8) 완료, 디바운스 행 추가 후 진행, 공개 행 번호 9로 |
+| `README.md` | | 해당 없음(공개 전에 정리) |
 
 화면(`SearchViewController`)은 바꾸지 않는다. 입력은 지금처럼 `queryChanged`로 보내고, 결과·로딩·제안 표시는 기존 상태 규칙을 그대로 따른다.
 
