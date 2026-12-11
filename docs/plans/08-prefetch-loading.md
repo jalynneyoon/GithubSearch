@@ -22,7 +22,7 @@
 | | `PageLoadingCell.swift` (새 파일) | 가운데 `UIActivityIndicatorView` 하나인 셀. VoiceOver 문구 "다음 페이지를 불러오는 중" |
 | `GithubSearchTests/` | `SearchResultsReducerTests.swift` | 미리 요청 판단, 받는 중 여부 |
 | | `PagingViewTests.swift` (새 파일) | 창에 실제 화면을 올려 로딩 행이 붙고 빠지는지, 다시 시도하면 실패 행이 로딩 행으로 바뀌는지, 끝에서 N개 앞까지 스크롤하면 요청이 나가는지 |
-| `TODO.md` | | 6행(자동완성) 완료, #8 행 추가 후 진행, 제출 행 번호 8로, `다음에`의 #8 항목 삭제 |
+| `TODO.md` | | 6행(자동완성) 완료, #8 행 추가 후 진행, 공개 행 번호 8로, `다음에`의 #8 항목 삭제 |
 
 아바타 캐시에서 바꿀 파일은 7절에 따로 적는다.
 

@@ -7,7 +7,7 @@ iOS 사용자가 키워드로 GitHub 저장소를 검색하고, 최근 검색어
 - 기간: 2026-12-07 ~ 2026-12-11. 날짜별 배정 없이 TODO.md 순서대로 최대한 구현한다.
 
 ## 스택과 구조
-- 스택: UIKit(코드 UI), iOS 16+, Swift 6 strict concurrency, 외부 라이브러리 없음 / 저장소: UserDefaults(JSON, 최근 검색어만) / 배포: 로컬 시뮬레이터, 제출은 Public GitHub 저장소
+- 스택: UIKit(코드 UI), iOS 16+, Swift 6 strict concurrency, 외부 라이브러리 없음 / 저장소: UserDefaults(JSON, 최근 검색어만) / 배포: 로컬 시뮬레이터, Public GitHub 저장소로 공개
 - API: `GET https://api.github.com/search/repositories?q={keyword}&page={page}`, 토큰 없음
 - 핵심 데이터: `RecentSearch(query, searchedAt)`, `GitHubRepo(id, name, ownerLogin, avatarURL, htmlURL)`, `SearchPage(totalCount, incompleteResults, items, receivedCount)`
 - 폴더와 의존 방향: 앱 타깃 하나. 폴더 구성은 골격 작업의 5줄 설계에서 정한다.
