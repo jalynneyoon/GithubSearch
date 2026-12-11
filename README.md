@@ -7,6 +7,8 @@ GitHub 저장소 검색 iOS 앱
 - Swift 6 (strict concurrency, 기본 격리 MainActor)
 - 외부 라이브러리 없음
 - 검사: `make check` (빌드 → SwiftLint → 단위 테스트)
+  - SwiftLint가 필요하다: `brew install swiftlint`
+  - 설치된 iPhone 시뮬레이터 하나를 골라 실행한다. 기기를 정하려면 `make check DEST='platform=iOS Simulator,name=iPhone 17'`
 
 ## 구현 범위
 - [ ] 검색 화면: 최근 검색어(최대 10개, 최신순, 개별·전체 삭제, 앱 재시작 후 유지, 선택 시 검색)

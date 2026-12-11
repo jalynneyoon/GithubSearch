@@ -221,7 +221,7 @@ struct SearchReducerTests {
         #expect(state == before)
     }
 
-    private func rateLimited(resetAt: Date?) -> SearchState {
+    private func rateLimited(resetAt: Date) -> SearchState {
         var state = state(recent: [])
         _ = SearchReducer.reduce(&state, .submit("kotlin", searchedAt: date(100)))
         _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .rateLimited(resetAt: resetAt)))
@@ -239,18 +239,22 @@ struct SearchReducerTests {
         #expect(afterReset.results?.query == "swift")
     }
 
-    @Test func autoSearchStopsWhenRateLimitHasNoResetTime() {
-        var state = rateLimited(resetAt: nil)
-
-        #expect(SearchReducer.reduce(&state, .autoSearch("swift", requestedAt: date(10_000))).isEmpty)
-    }
-
     @Test func autoSearchStaysPausedAfterClearingQuery() {
         var state = rateLimited(resetAt: date(300))
         _ = SearchReducer.reduce(&state, .queryChanged(""))
         _ = SearchReducer.reduce(&state, .queryChanged("rust"))
 
         #expect(SearchReducer.reduce(&state, .autoSearch("rust", requestedAt: date(200))).isEmpty)
+    }
+
+    @Test func retryAfterEditingQuerySearchesCurrentQuery() {
+        var state = rateLimited(resetAt: date(300))
+
+        let commands = SearchReducer.reduce(&state, .retry)
+
+        #expect(commands == [.fetch(query: "swift", page: 1, requestID: state.requestID)])
+        #expect(state.results?.query == "swift")
+        #expect(state.results?.paging == .loading)
     }
 
     @Test func successfulResponseResumesAutoSearch() {

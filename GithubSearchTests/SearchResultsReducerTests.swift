@@ -166,7 +166,7 @@ struct SearchResultsReducerTests {
     @Test func retryAfterNextPageFailureKeepsItemsAndRequestsThatPage() {
         var state = loadedFirstPage(total: 100)
         _ = SearchReducer.reduce(&state, .loadNextPage)
-        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .rateLimited(resetAt: nil)))
+        _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .other))
 
         let commands = SearchReducer.reduce(&state, .retry)
 
@@ -285,7 +285,7 @@ struct SearchResultsReducerTests {
         var loading = loadedFirstPage(total: 100)
         _ = SearchReducer.reduce(&loading, .loadNextPage)
         var failed = loading
-        _ = SearchReducer.reduce(&failed, .searchFailed(requestID: failed.requestID, .rateLimited(resetAt: nil)))
+        _ = SearchReducer.reduce(&failed, .searchFailed(requestID: failed.requestID, .other))
         let finished = loadedFirstPage(total: 30)
 
         for state in [loading, failed, finished] {

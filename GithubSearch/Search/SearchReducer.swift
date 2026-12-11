@@ -28,9 +28,7 @@ nonisolated enum SearchReducer {
             return fetch(&state)
 
         case .retry:
-            // nextPage는 응답을 받아야 늘어나므로, 실패한 페이지가 그대로 다시 요청된다.
-            guard state.results?.failure?.isRetryable == true else { return [] }
-            return fetch(&state)
+            return retry(&state)
 
         case .searchResponse(let requestID, let page):
             return receivePage(page, for: requestID, &state)
@@ -39,6 +37,17 @@ nonisolated enum SearchReducer {
             receiveFailure(failure, for: requestID, &state)
             return []
         }
+    }
+
+    // nextPage는 응답을 받아야 늘어나므로, 실패한 페이지가 그대로 다시 요청된다.
+    private static func retry(_ state: inout SearchState) -> [SearchCommand] {
+        guard let results = state.results, results.failure?.isRetryable == true else { return [] }
+        // 첫 페이지 실패 화면에는 지킬 목록이 없다. 레이트 리밋 멈춤이나 디바운스 대기 중에 검색어를 고쳤다면 고친 검색어로 받는다.
+        if results.nextPage == 1, let query = SearchQuery(state.query), !query.isSame(as: results.query) {
+            state.results = SearchResults(query: query.text)
+            state.stashedResults = nil
+        }
+        return fetch(&state)
     }
 
     private static func editRecents(_ action: SearchAction, _ state: inout SearchState) -> [SearchCommand] {
@@ -115,7 +124,7 @@ nonisolated enum SearchReducer {
     private static func receiveFailure(_ failure: SearchFailure, for requestID: Int, _ state: inout SearchState) {
         guard receive(requestID, &state, update: { $0.fail(failure) }) else { return }
         if case .rateLimited(let resetAt) = failure {
-            state.autoSearchPausedUntil = resetAt ?? .distantFuture
+            state.autoSearchPausedUntil = resetAt
         }
     }
 
