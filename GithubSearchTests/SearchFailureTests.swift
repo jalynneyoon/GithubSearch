@@ -44,6 +44,12 @@ struct SearchFailureTests {
         #expect(SearchFailure.rateLimited(resetAt: nil).isRetryable)
         #expect(SearchFailure.offline.isRetryable)
         #expect(SearchFailure.other.isRetryable)
+        #expect(SearchFailure.incompleteResults.isRetryable)
+    }
+
+    @Test func incompleteResultsMessageAsksToRetry() {
+        #expect(SearchFailure.incompleteResults.message()
+            == "검색이 오래 걸려 결과를 다 찾지 못했습니다. 다시 시도해 주세요")
     }
 
     @Test func rateLimitMessageShowsResetTime() {
