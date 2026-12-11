@@ -8,7 +8,7 @@
 import Foundation
 
 nonisolated enum SearchFailure: Hashable, Sendable {
-    case rateLimited(resetAt: Date?)
+    case rateLimited(resetAt: Date)
     case invalidQuery
     case offline
     /// 서버가 시간 안에 다 찾지 못해 첫 페이지가 0개로 왔다. 다시 요청하면 결과가 올 수 있다.
@@ -34,7 +34,7 @@ nonisolated enum SearchFailure: Hashable, Sendable {
 
     func message(timeZone: TimeZone = .current) -> String {
         switch self {
-        case .rateLimited(let resetAt?):
+        case .rateLimited(let resetAt):
             let style = Date.FormatStyle(
                 date: .omitted,
                 time: .shortened,
@@ -42,8 +42,6 @@ nonisolated enum SearchFailure: Hashable, Sendable {
                 timeZone: timeZone
             )
             return "요청이 많아 잠시 검색할 수 없습니다. \(resetAt.formatted(style)) 이후 다시 시도해 주세요"
-        case .rateLimited(nil):
-            return "요청이 많아 잠시 검색할 수 없습니다. 잠시 후 다시 시도해 주세요"
         case .invalidQuery:
             return "검색할 수 없는 검색어입니다. 검색어를 바꿔 다시 검색해 주세요"
         case .offline:

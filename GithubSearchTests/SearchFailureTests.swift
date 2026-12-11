@@ -41,7 +41,7 @@ struct SearchFailureTests {
 
     @Test func onlyInvalidQueryIsNotRetryable() {
         #expect(SearchFailure.invalidQuery.isRetryable == false)
-        #expect(SearchFailure.rateLimited(resetAt: nil).isRetryable)
+        #expect(SearchFailure.rateLimited(resetAt: Date(timeIntervalSince1970: 0)).isRetryable)
         #expect(SearchFailure.offline.isRetryable)
         #expect(SearchFailure.other.isRetryable)
         #expect(SearchFailure.incompleteResults.isRetryable)
@@ -57,10 +57,5 @@ struct SearchFailureTests {
         let failure = SearchFailure.rateLimited(resetAt: Date(timeIntervalSince1970: 1_764_992_500))
 
         #expect(failure.message(timeZone: seoul) == "요청이 많아 잠시 검색할 수 없습니다. 오후 12:41 이후 다시 시도해 주세요")
-    }
-
-    @Test func rateLimitMessageWithoutTime() {
-        #expect(SearchFailure.rateLimited(resetAt: nil).message(timeZone: seoul)
-            == "요청이 많아 잠시 검색할 수 없습니다. 잠시 후 다시 시도해 주세요")
     }
 }

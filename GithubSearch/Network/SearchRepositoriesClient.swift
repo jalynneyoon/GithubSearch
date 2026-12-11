@@ -14,7 +14,7 @@ nonisolated protocol SearchRepositoriesClient: Sendable {
 nonisolated enum SearchRepositoriesClientError: Error, Equatable, Sendable {
     case decoding
     /// resetAt: 다시 요청할 수 있는 시각. 응답에 시각이 없으면 1분 뒤
-    case rateLimited(resetAt: Date?)
+    case rateLimited(resetAt: Date)
     /// 검색어를 처리할 수 없다(422). 같은 검색어로 다시 보내도 똑같이 실패한다
     case invalidQuery
 }

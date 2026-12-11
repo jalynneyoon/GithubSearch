@@ -7,7 +7,7 @@
 
 import Foundation
 
-nonisolated struct GitHubRepo: Equatable, Hashable, Sendable, Identifiable {
+nonisolated struct GitHubRepo: Hashable, Sendable {
     let id: Int
     let name: String
     let ownerLogin: String

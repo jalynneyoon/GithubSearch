@@ -28,13 +28,12 @@ nonisolated final class ImageCache: @unchecked Sendable {
 actor ImageLoader {
     private let http: any HTTPClient
     private nonisolated let cache = ImageCache(countLimit: 300)
-    private let thumbnailSize: CGSize
+    private let thumbnailSize = CGSize(width: 120, height: 120)
     // 같은 owner의 저장소가 한 화면에 여럿 뜨면 같은 아바타를 동시에 찾는다. 받는 중인 요청을 같이 기다리게 한다.
     private var inFlight: [URL: Task<UIImage?, Never>] = [:]
 
-    init(http: any HTTPClient, thumbnailSize: CGSize = CGSize(width: 120, height: 120)) {
+    init(http: any HTTPClient) {
         self.http = http
-        self.thumbnailSize = thumbnailSize
     }
 
     nonisolated func cachedImage(for url: URL) -> UIImage? {

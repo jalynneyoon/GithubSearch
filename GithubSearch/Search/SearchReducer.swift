@@ -124,7 +124,7 @@ nonisolated enum SearchReducer {
     private static func receiveFailure(_ failure: SearchFailure, for requestID: Int, _ state: inout SearchState) {
         guard receive(requestID, &state, update: { $0.fail(failure) }) else { return }
         if case .rateLimited(let resetAt) = failure {
-            state.autoSearchPausedUntil = resetAt ?? .distantFuture
+            state.autoSearchPausedUntil = resetAt
         }
     }
 

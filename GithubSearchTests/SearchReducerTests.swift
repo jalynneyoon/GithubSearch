@@ -221,7 +221,7 @@ struct SearchReducerTests {
         #expect(state == before)
     }
 
-    private func rateLimited(resetAt: Date?) -> SearchState {
+    private func rateLimited(resetAt: Date) -> SearchState {
         var state = state(recent: [])
         _ = SearchReducer.reduce(&state, .submit("kotlin", searchedAt: date(100)))
         _ = SearchReducer.reduce(&state, .searchFailed(requestID: state.requestID, .rateLimited(resetAt: resetAt)))
@@ -237,12 +237,6 @@ struct SearchReducerTests {
         #expect(SearchReducer.reduce(&afterReset, .autoSearch("swift", requestedAt: date(300))).last
             == .fetch(query: "swift", page: 1, requestID: afterReset.requestID))
         #expect(afterReset.results?.query == "swift")
-    }
-
-    @Test func autoSearchStopsWhenRateLimitHasNoResetTime() {
-        var state = rateLimited(resetAt: nil)
-
-        #expect(SearchReducer.reduce(&state, .autoSearch("swift", requestedAt: date(10_000))).isEmpty)
     }
 
     @Test func autoSearchStaysPausedAfterClearingQuery() {
