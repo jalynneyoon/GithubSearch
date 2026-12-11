@@ -6,6 +6,7 @@
 //
 
 import UIKit
+import WebKit
 
 final class SearchViewController: UIViewController {
     private nonisolated enum Section: Hashable {
@@ -30,6 +31,7 @@ final class SearchViewController: UIViewController {
     // 결과 섹션이 빠지면 목록 위치도 사라진다. 보관한 결과가 다시 보일 때 돌려놓을 위치다.
     // 검색창이 켜지고 꺼지면 위쪽 여백이 바뀌므로, 여백을 뺀 콘텐츠 기준 위치로 둔다.
     private var stashedOffset: (query: String, fromTop: CGFloat)?
+    private var didWarmUpWebView = false
 
     init(viewModel: SearchViewModel, imageLoader: ImageLoader) {
         self.viewModel = viewModel
@@ -214,6 +216,7 @@ final class SearchViewController: UIViewController {
             }
         }
         applyKeepingStashedOffset(snapshot, state)
+        warmUpWebViewOnce(after: state)
         updateVisibleResultsHeader()
         renderStatus(state)
         suggestionListView.apply(state.visibleSuggestions, query: SearchQuery(state.query))
@@ -241,6 +244,18 @@ final class SearchViewController: UIViewController {
         let maxY = max(-inset.top, collectionView.contentSize.height - collectionView.bounds.height + inset.bottom)
         collectionView.contentOffset.y = min(max(saved.fromTop - inset.top, -inset.top), maxY)
         stashedOffset = nil
+    }
+
+    // 앱에서 처음 만드는 WKWebView는 WebKit을 띄우느라 첫 상세 진입을 멈추게 한다.
+    // 첫 결과가 그려진 다음 차례에 하나 만들어 바로 버린다. 첫 진입까지 붙잡아 두는 방식은 첫 진입 멈춤이 오히려 더 컸다(#21 측정).
+    private func warmUpWebViewOnce(after state: SearchState) {
+        guard !didWarmUpWebView, let results = state.visibleResults, results.nextPage > 1, !results.hasNoResults else {
+            return
+        }
+        didWarmUpWebView = true
+        DispatchQueue.main.async {
+            _ = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        }
     }
 
     private func renderStatus(_ state: SearchState) {
