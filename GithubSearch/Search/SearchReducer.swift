@@ -53,9 +53,23 @@ nonisolated enum SearchReducer {
     private static func changeQuery(to query: String, _ state: inout SearchState) -> [SearchCommand] {
         state.query = query
         guard SearchQuery(query) == nil else { return [.scheduleAutoSearch(query)] }
-        guard state.results != nil else { return [.cancelAutoSearch] }
+        guard var results = state.results else { return [.cancelAutoSearch] }
+        // 첫 페이지도 받지 못한 결과는 보여 준 적이 없어 되살릴 것이 없다.
+        if results.nextPage > 1 {
+            results.cancelLoading()
+            state.stashedResults = results
+        } else {
+            state.stashedResults = nil
+        }
         state.results = nil
         return [.cancelAutoSearch, .cancelFetch]
+    }
+
+    private static func restoreStash(for query: SearchQuery, _ state: inout SearchState) -> Bool {
+        guard let stashed = state.stashedResults, query.isSame(as: stashed.query) else { return false }
+        state.results = stashed
+        state.stashedResults = nil
+        return true
     }
 
     private static func search(_ raw: String, at date: Date, _ state: inout SearchState) -> [SearchCommand] {
@@ -63,21 +77,25 @@ nonisolated enum SearchReducer {
         state.query = query.text
         state.recentSearches.record(query.text, at: date)
         let recorded: [SearchCommand] = [.cancelAutoSearch, .saveRecents(state.recentSearches.items)]
+        if restoreStash(for: query, &state) { return recorded }
         // 자동 검색으로 이미 받았거나 받는 중인 검색어면 다시 받지 않는다. 같은 결과를 두 번 받고 목록이 처음으로 돌아가기 때문이다.
         if let results = state.results, query.isSame(as: results.query), results.failure == nil {
             return recorded
         }
         state.results = SearchResults(query: query.text)
+        state.stashedResults = nil
         return recorded + fetch(&state)
     }
 
     // 사용자가 고른 검색이 아니므로 최근 검색어에 남기지 않는다. 치다 멈춘 중간 검색어가 목록을 채우지 않게 한다.
     private static func autoSearch(_ raw: String, at now: Date, _ state: inout SearchState) -> [SearchCommand] {
         guard raw == state.query, let query = SearchQuery(raw) else { return [] }
+        if restoreStash(for: query, &state) { return [] }
         // 한도를 넘긴 동안 입력을 멈출 때마다 요청하면 403만 되풀이해 받는다.
         if let pausedUntil = state.autoSearchPausedUntil, now < pausedUntil { return [] }
         if let results = state.results, query.isSame(as: results.query) { return [] }
         state.results = SearchResults(query: query.text)
+        state.stashedResults = nil
         return fetch(&state)
     }
 

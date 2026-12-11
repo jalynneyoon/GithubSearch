@@ -149,4 +149,42 @@ struct PagingViewTests {
         #expect(await client.requestedPages == [1, 2])
         await client.respond(makePage(Array(31...60), total: 60))
     }
+
+    @Test func retypingSameQueryRestoresListAndScrollPosition() async throws {
+        try await searchFirstPage()
+        let results = try results
+        try scroll(results, untilBottomEdgeOf: 12, offset: 0)
+        let offset = results.contentOffset.y
+
+        viewModel.queryChanged("")
+        results.layoutIfNeeded()
+        // 남은 섹션은 방금 기록된 최근 검색어 "swift" 하나다.
+        #expect(results.numberOfSections == 1)
+        #expect(results.numberOfItems(inSection: 0) == 1)
+
+        viewModel.queryChanged("swift")
+        try await waitUntil { viewModel.state.visibleResults != nil }
+        results.layoutIfNeeded()
+
+        #expect(offset > 0)
+        #expect(results.contentOffset.y == offset)
+        #expect(await client.requestedPages == [1])
+    }
+
+    // 검색창이 켜지고 꺼지면 내비게이션 바 높이만큼 위쪽 여백이 바뀐다. 여백을 바꿔 같은 상황을 만든다.
+    @Test func restoredPositionFollowsTopInsetChange() async throws {
+        try await searchFirstPage()
+        let results = try results
+        try scroll(results, untilBottomEdgeOf: 12, offset: 0)
+        let fromTop = results.contentOffset.y + results.adjustedContentInset.top
+
+        viewModel.queryChanged("")
+        results.layoutIfNeeded()
+        results.contentInset.top = 100
+        viewModel.queryChanged("swift")
+        try await waitUntil { viewModel.state.visibleResults != nil }
+        results.layoutIfNeeded()
+
+        #expect(results.contentOffset.y + results.adjustedContentInset.top == fromTop)
+    }
 }
