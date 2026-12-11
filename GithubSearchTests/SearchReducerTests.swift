@@ -253,6 +253,16 @@ struct SearchReducerTests {
         #expect(SearchReducer.reduce(&state, .autoSearch("rust", requestedAt: date(200))).isEmpty)
     }
 
+    @Test func retryAfterEditingQuerySearchesCurrentQuery() {
+        var state = rateLimited(resetAt: date(300))
+
+        let commands = SearchReducer.reduce(&state, .retry)
+
+        #expect(commands == [.fetch(query: "swift", page: 1, requestID: state.requestID)])
+        #expect(state.results?.query == "swift")
+        #expect(state.results?.paging == .loading)
+    }
+
     @Test func successfulResponseResumesAutoSearch() {
         var state = rateLimited(resetAt: date(300))
         _ = SearchReducer.reduce(&state, .submit("swift", searchedAt: date(200)))
