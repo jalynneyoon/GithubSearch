@@ -38,3 +38,16 @@
 ## 커밋
 
 > 커밋하고 ④ 진행
+
+## main 합치기와 PR
+
+> main 합치고 충돌 해결해
+
+- #24(결과 되살리기)가 머지된 main을 합쳤다. `SearchViewController.swift`는 main의 `applyKeepingStashedOffset` 코드를 그대로 두고 미리 만들기 속성·호출·함수만 더했다. `TODO.md`는 main 상태에 11행만 완료로 바꿨다
+- 합친 상태로 `make check` 통과(swiftlint 0건, 테스트 191개). 결과 되살리기와 함께 쓰는 화면은 미확인
+
+> 푸시하고 PR 만들어
+
+- 두 브랜치를 푸시하고 #25(③, main 대상)를 만들었다. ④는 #26으로 ③ 브랜치 위에 쌓았다
+
+> 기록하고 푸시
