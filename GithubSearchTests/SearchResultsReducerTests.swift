@@ -209,6 +209,42 @@ struct SearchResultsReducerTests {
         #expect(state.results?.hasNoResults == true)
     }
 
+    @Test func incompleteFirstPageWithoutResultsAsksToRetry() {
+        var state = searched()
+
+        _ = SearchReducer.reduce(&state, .searchResponse(
+            requestID: state.requestID,
+            makePage([], total: 0, incomplete: true)
+        ))
+
+        #expect(state.results?.paging == .failed(.incompleteResults))
+        #expect(state.results?.hasNoResults == false)
+    }
+
+    @Test func retryAfterIncompleteEmptyRequestsFirstPageAgain() {
+        var state = searched()
+        _ = SearchReducer.reduce(&state, .searchResponse(
+            requestID: state.requestID,
+            makePage([], total: 0, incomplete: true)
+        ))
+
+        let commands = SearchReducer.reduce(&state, .retry)
+
+        #expect(commands == [.fetch(query: "swift", page: 1, requestID: 2)])
+    }
+
+    @Test func incompleteFirstPageWithResultsShowsList() {
+        var state = searched()
+
+        _ = SearchReducer.reduce(&state, .searchResponse(
+            requestID: state.requestID,
+            makePage([1, 2], total: 100, incomplete: true)
+        ))
+
+        #expect(state.results?.paging == .ready)
+        #expect(state.results?.items.map(\.id) == [1, 2])
+    }
+
     @Test func loadingLoadedOrFailedResultsAreNotNoResults() {
         var failed = searched()
         _ = SearchReducer.reduce(&failed, .searchFailed(requestID: failed.requestID, .other))

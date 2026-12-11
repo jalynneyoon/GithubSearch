@@ -19,10 +19,10 @@ func makeRepo(_ id: Int) -> GitHubRepo {
     )
 }
 
-func makePage(_ ids: [Int], total: Int, received: Int? = nil) -> SearchPage {
+func makePage(_ ids: [Int], total: Int, received: Int? = nil, incomplete: Bool = false) -> SearchPage {
     SearchPage(
         totalCount: total,
-        incompleteResults: false,
+        incompleteResults: incomplete,
         items: ids.map(makeRepo),
         receivedCount: received ?? ids.count
     )
