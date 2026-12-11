@@ -13,8 +13,11 @@ nonisolated struct SearchState: Equatable, Sendable {
     var results: SearchResults?
     // 응답이 늦게 와도 지금 기다리는 요청인지 가려내기 위한 번호
     var requestID = 0
-    // 검색어를 지우면 결과와 실패도 지워지므로, 자동 검색을 멈출 시각은 결과 밖에 따로 둔다.
+    // 검색어를 지우면 결과와 실패도 화면에서 빠지므로, 자동 검색을 멈출 시각은 결과 밖에 따로 둔다.
     var autoSearchPausedUntil: Date?
+    // 검색어를 지울 때 받아 둔 결과. 같은 검색어를 다시 검색하면 요청 없이 되살린다.
+    // results에 그대로 두면 다른 검색어를 치는 동안에도 옛 목록이 보여 따로 둔다.
+    var stashedResults: SearchResults?
 
     var isShowingRecentSearches: Bool {
         SearchQuery(query) == nil

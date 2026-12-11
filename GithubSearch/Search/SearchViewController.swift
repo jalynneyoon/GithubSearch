@@ -27,6 +27,9 @@ final class SearchViewController: UIViewController {
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>?
     private let statusView = StatusView()
     private let suggestionListView = SuggestionListView()
+    // 결과 섹션이 빠지면 목록 위치도 사라진다. 보관한 결과가 다시 보일 때 돌려놓을 위치다.
+    // 검색창이 켜지고 꺼지면 위쪽 여백이 바뀌므로, 여백을 뺀 콘텐츠 기준 위치로 둔다.
+    private var stashedOffset: (query: String, fromTop: CGFloat)?
 
     init(viewModel: SearchViewModel, imageLoader: ImageLoader) {
         self.viewModel = viewModel
@@ -210,10 +213,34 @@ final class SearchViewController: UIViewController {
                 snapshot.appendItems([.pageLoading], toSection: .results)
             }
         }
-        dataSource?.apply(snapshot, animatingDifferences: true)
+        applyKeepingStashedOffset(snapshot, state)
         updateVisibleResultsHeader()
         renderStatus(state)
         suggestionListView.apply(state.visibleSuggestions, query: SearchQuery(state.query))
+    }
+
+    private func applyKeepingStashedOffset(
+        _ snapshot: NSDiffableDataSourceSnapshot<Section, Item>,
+        _ state: SearchState
+    ) {
+        let wasShowingResults = dataSource?.snapshot().sectionIdentifiers.contains(.results) == true
+        let isShowingResults = snapshot.sectionIdentifiers.contains(.results)
+        if wasShowingResults, !isShowingResults, let stashed = state.stashedResults {
+            stashedOffset = (stashed.query, collectionView.contentOffset.y + collectionView.adjustedContentInset.top)
+        }
+        guard !wasShowingResults, isShowingResults,
+              let saved = stashedOffset, saved.query == state.visibleResults?.query else {
+            dataSource?.apply(snapshot, animatingDifferences: true)
+            if state.stashedResults == nil, !isShowingResults { stashedOffset = nil }
+            return
+        }
+        // 애니메이션 중에는 콘텐츠 크기가 다 정해지지 않아 위치가 잘린다. 되살리는 한 번은 바로 적용한다.
+        dataSource?.apply(snapshot, animatingDifferences: false)
+        collectionView.layoutIfNeeded()
+        let inset = collectionView.adjustedContentInset
+        let maxY = max(-inset.top, collectionView.contentSize.height - collectionView.bounds.height + inset.bottom)
+        collectionView.contentOffset.y = min(max(saved.fromTop - inset.top, -inset.top), maxY)
+        stashedOffset = nil
     }
 
     private func renderStatus(_ state: SearchState) {

@@ -62,6 +62,11 @@ nonisolated struct SearchResults: Equatable, Sendable {
         paging = .loading
     }
 
+    /// 받는 중이던 페이지 요청을 취소했을 때, 다시 요청할 수 있는 상태로 돌린다
+    mutating func cancelLoading() {
+        if paging == .loading { paging = .ready }
+    }
+
     // 페이지를 받는 사이 순위가 바뀌면 같은 저장소가 다시 올 수 있고, 목록 식별자가 겹치면 화면 갱신이 실패한다.
     mutating func append(_ page: SearchPage) {
         // 시간 초과로 덜 찾은 0개를 "결과 없음"으로 보이면 있는 저장소도 없다고 믿게 된다. 1페이지를 다시 요청하게 둔다.
